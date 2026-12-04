@@ -134,7 +134,7 @@ const createAction = async (ctx: any) => {
             amount: body.total,
             currency: 'USD',
             status: 'open',
-            shipping_Address: {},
+            shipping_address: {},
             uuid: generateRandomSlug(),
             stripe_payment_id: response.link.id,
             details: response.details,
