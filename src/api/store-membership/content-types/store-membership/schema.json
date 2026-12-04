@@ -36,7 +36,7 @@
       "default": "editor",
       "required": true
     },
-    "status": {
+    "membership_status": {
       "type": "enumeration",
       "enum": ["active", "inactive"],
       "default": "active",

@@ -16,7 +16,7 @@ Auth:
 1. `GET /cliente/orders?storeRef=&status=&q=&page=1&pageSize=25`
 - Returns orders belonging to the authenticated buyer email
 - Optional `storeRef` narrows to one store
-- Optional `status` filters order status
+- Optional `order_status` filters order status
 - Optional `q` searches `uuid` and `Currency`
 
 2. `GET /cliente/orders/:documentId`

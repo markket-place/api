@@ -28,7 +28,7 @@
       "target": "api::subscriber.subscriber-list",
       "required": true
     },
-    "status": {
+    "membership_status": {
       "type": "enumeration",
       "enum": ["subscribed", "unsubscribed", "bounced", "complained", "invalid"],
       "default": "subscribed"

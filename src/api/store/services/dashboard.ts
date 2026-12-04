@@ -29,7 +29,7 @@ interface SalesSummary {
 interface RecentOrder {
   id: string;
   amount: number;
-  status: string;
+  order_status: string;
   created_at: string;
   customer_email?: string;
 }
@@ -158,7 +158,7 @@ export async function getSalesSummary(storeId: string, daysBack: number = 30): P
       store: { documentId: storeId },
       createdAt: { $gte: since.toISOString() },
     },
-    select: ['amount', 'status', 'extra'],
+    select: ['amount', 'order_status', 'extra'],
   });
 
   let totalRevenue = 0;
@@ -168,11 +168,11 @@ export async function getSalesSummary(storeId: string, daysBack: number = 30): P
   let completed = 0;
 
   for (const order of orders) {
-    const amountCents = Math.round(order.Amount * 100);
+    const amountCents = Math.round(order.amount * 100);
     totalRevenue += amountCents;
 
-    if (order.status === 'pending') pending++;
-    if (order.status === 'completed' || order.status === 'paid') completed++;
+    if (order.order_status === 'pending') pending++;
+    if (order.order_status === 'completed' || order.order_status === 'paid') completed++;
 
     const extra = order.extra as Record<string, any>;
     if (extra?.stripe_estimated_fees) {
@@ -208,13 +208,13 @@ export async function getRecentOrders(storeId: string, limit: number = 10): Prom
     where: { store: { documentId: storeId } },
     orderBy: { createdAt: 'desc' },
     limit,
-    select: ['documentId', 'amount', 'status', 'createdAt'],
+    select: ['documentId', 'amount', 'order_status', 'createdAt'],
   });
 
   return orders.map(order => ({
     id: order.documentId,
     amount: order.amount,
-    status: order.status,
+    order_status: order.order_status,
     created_at: order.createdAt,
   }));
 }
@@ -463,6 +463,7 @@ export async function getRecentActivity(storeId: string, limit: number = 10) {
       sort: 'createdAt:desc',
       limit: 5,
     }),
+
     strapi.documents('api::order.order').findMany({
       filters: { store: { documentId: storeId } },
       sort: 'createdAt:desc',
@@ -477,11 +478,12 @@ export async function getRecentActivity(storeId: string, limit: number = 10) {
       title: a.title || 'Untitled',
       timestamp: a.createdAt,
     })),
+
     ...recentOrders.map(o => ({
       type: 'order',
       id: o.documentId,
       amount: o.amount,
-      status: o.status,
+      order_status: o.order_status,
       timestamp: o.createdAt,
     })),
   ];

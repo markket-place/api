@@ -57,7 +57,7 @@ export async function checkStoreAccess(
     filters: {
       store: { documentId: store.documentId },
       user: { id: userIdNum },
-      status: 'active',
+      membership_status: 'active',
     } as any,
     limit: 1,
   }) as any[];

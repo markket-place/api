@@ -77,6 +77,7 @@ export async function retrieveAndStoreActualFees(
     });
 
     if (!balanceTxns.data || balanceTxns.data.length === 0) {
+      /** @TODO: 'Stripe fee details available via balance_transaction only' */
       console.log('[FEES_RETRIEVER] Balance transaction not found, trying alternate method', {
         orderId: orderId.substring(0, 10) + '...',
         mode: isTest ? 'test' : 'production'
