@@ -142,7 +142,7 @@ Required store context (one of):
 
 - `q` or `search`: free-text search across thread subject/store/threadKey/message body/message email.
 - `direction`: `incoming` or `outgoing`.
-- `estado`: filter by latest thread state (`new`, `read`, `draft`, `sent`, etc.).
+- `message_status`: filter by latest thread state (`new`, `read`, `draft`, `sent`, etc.).
 - `publication` or `publicationState`: filter by publication state (`draft` or `published`).
 - `archived`: `true|false` (default `false`; archived threads are hidden unless requested).
 - `read`: `true|false`.
@@ -151,7 +151,7 @@ Required store context (one of):
 - `populate`: optional controlled expansions. Comma-separated: `store,user,metadata,messages` or `*`.
 - `page`: default `1`.
 - `pageSize` or `limit`: default `20`, max `100`.
-- `sortBy`: `latestMessageAt | subject | store | direction | estado | publicationState`.
+- `sortBy`: `latestMessageAt | subject | store | direction | message_status | publicationState`.
 - `sortOrder` or `order`: `asc | desc` (default `desc`).
 
 If both `store` and `storeId` are missing, the API returns `400 Bad Request`.
@@ -235,7 +235,7 @@ Authorization: Bearer {JWT}
           "toName": "My Store",
           "createdAt": "2026-07-05T12:00:00.000Z",
           "metadata": {},
-          "estado": "new",
+          "message_status": "new",
           "publicationState": "published",
           "published": true,
           "isArchived": false,
