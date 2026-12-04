@@ -32,7 +32,7 @@
       "type": "relation",
       "relation": "manyToOne",
       "target": "api::order.order",
-      "inversedBy": "inboxMessages"
+      "inversedBy": "inbox_messages"
     },
     "archived": {
       "type": "boolean"

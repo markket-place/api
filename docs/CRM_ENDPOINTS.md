@@ -16,7 +16,7 @@ Auth:
 
 1. `GET /crm/orders?storeRef=<storeDocIdOrSlug>&status=&q=&page=1&pageSize=25`
 - Returns store orders
-- Filters: `status`, free-text `q` on `uuid`, `STRIPE_PAYMENT_ID`, `Shipping_Address.email`
+- Filters: `status`, free-text `q` on `uuid`, `stripe_payment_id`, `shipping_address.email`
 
 2. `GET /crm/subscribers?storeRef=<storeDocIdOrSlug>&syncStatus=&q=&page=1&pageSize=25`
 - Returns store subscribers

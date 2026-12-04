@@ -146,10 +146,10 @@ export default {
     }
 
     const [items, total] = await Promise.all([
-      // @TODO: include inboxMessages
+      // @TODO: include inbox_messages
       strapi.documents('api::order.order').findMany({
         filters,
-        populate: ['buyer', 'shipments', 'Shipping_Address'],
+        populate: ['buyer', 'shipments', 'shipping_address'],
         sort: ['createdAt:desc'],
         skip,
         limit,
@@ -158,10 +158,10 @@ export default {
     ]);
 
     const data = (items || []).map((item: any) => {
-      const { extensions, inboxMessages = [], ...rest } = item;
+      const { extensions, inbox_messages = [], ...rest } = item;
       return {
         ...rest,
-        inbox_thread: summarizeOrderInboxThread(inboxMessages),
+        inbox_thread: summarizeOrderInboxThread(inbox_messages),
       };
     });
 

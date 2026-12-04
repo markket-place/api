@@ -93,7 +93,7 @@
       "target": "api::shipment.shipment",
       "mappedBy": "order"
     },
-    "inboxMessages": {
+    "inbox_messages": {
       "type": "relation",
       "relation": "oneToMany",
       "target": "api::inbox.inbox",
