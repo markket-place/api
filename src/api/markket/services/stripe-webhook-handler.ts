@@ -78,16 +78,16 @@ function buildOrderData(
   session: any,
   sessionData: CheckoutSessionData,
   actualStripeFees: Record<string, any> | null,
-  Status: string,
+  status: string,
 ): any {
   return {
     data: {
       stripe_payment_id: session.id,
       amount: session.amount_total ? session.amount_total / 100 : 0,
       currency: session.currency?.toUpperCase() || 'USD',
-      status: Status || 'paid',
+      order_status: status || 'paid',
       store: session.metadata?.store_id || null,
-      shipping_address: {
+      shipping_ddress: {
         name: sessionData.shipping?.name || session.customer_details?.name,
         email: sessionData.buyerEmail,
         street: sessionData.shipping?.address?.line1 || sessionData.shipping?.line1,
@@ -100,7 +100,7 @@ function buildOrderData(
       payment_attempts: [{
         timestampt: new Date(),
         buyer_email: sessionData.buyerEmail,
-        status: 'Succeeded',
+        payment_attempt_status: 'Succeeded',
         reason: '',
         session_id: session.id,
         amount: session.amount_total ? session.amount_total / 100 : 0,
@@ -174,7 +174,7 @@ export async function handleCheckoutSessionCompleted(
     const newAttempt = {
       timestampt: new Date(),
       buyer_email: sessionData.buyerEmail,
-      status: 'Succeeded',
+      payment_attempt_status: 'Succeeded',
       reason: '',
       session_id: session.id,
     };
@@ -182,7 +182,7 @@ export async function handleCheckoutSessionCompleted(
     order = await strapi.service('api::order.order').update(order.documentId, {
       populate: ['shipping_address', 'store', 'details'],
       data: {
-        status: 'paid',
+        payment_attempt_status: 'paid',
         payment_attempts: [...prevAttempts, newAttempt],
         shipping_address: {
           name: sessionData.shipping?.name || session.customer_details?.name || order?.shipping_address?.name,

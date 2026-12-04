@@ -74,7 +74,7 @@
       "repeatable": false,
       "component": "common.inbox-metadata"
     },
-    "estado": {
+    "message_status": {
       "type": "string",
       "default": "new"
     }

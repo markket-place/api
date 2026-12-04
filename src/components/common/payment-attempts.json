@@ -15,7 +15,7 @@
     "buyer_email": {
       "type": "string"
     },
-    "status": {
+    "payment_attempt_status": {
       "type": "enumeration",
       "enum": [
         "Succeeded",

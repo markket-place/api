@@ -1,5 +1,5 @@
 /**
- * Stripe actual fees retrieval service
+ * Stripe actual fees retrieval service.
  *
  * Balance transactions are created asynchronously by Stripe after payment settles.
  * This service handles deferred fee retrieval with retry logic and proper error handling.
@@ -8,10 +8,20 @@
  * @see https://stripe.com/docs/api/balance_transactions
  */
 
+import type Stripe from 'stripe';
 import { getStripeClient } from './stripe';
 
+declare const strapi: {
+  documents: (uid: string) => {
+    findOne: (params: { documentId: string }) => Promise<Record<string, unknown> | null>;
+    update: (params: { documentId: string; data: Record<string, unknown> }) => Promise<unknown>;
+  };
+};
+
+type FeeRetrievalStatus = 'pending' | 'success' | 'failed';
+
 /**
- * Actual Stripe fees data structure
+ * Actual Stripe fees data structure.
  */
 interface ActualStripeFees {
   fees_cents: number;
@@ -21,11 +31,74 @@ interface ActualStripeFees {
   amount_cents: number;
   amount_usd: string;
   retrieved_at: string;
-  [key: string]: string | number;
+  source?: 'balance_transaction' | 'charge_lookup';
+}
+
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) {
+    return error.message;
+  }
+  if (typeof error === 'string') {
+    return error;
+  }
+  return 'Unknown error';
+}
+
+function maskId(id: string): string {
+  return `${id.slice(0, 10)}...`;
+}
+
+async function resolveBalanceTransaction(
+  stripe: Stripe,
+  paymentIntentId: string
+): Promise<{
+  balanceTxn: Stripe.BalanceTransaction | null;
+  charge: Stripe.Charge | null;
+}> {
+  const pi = await stripe.paymentIntents.retrieve(paymentIntentId, {
+    expand: ['latest_charge.balance_transaction'],
+  });
+
+  let charge: Stripe.Charge | null =
+    pi.latest_charge && typeof pi.latest_charge !== 'string'
+      ? pi.latest_charge
+      : null;
+
+  // Fallback: fetch latest charge for the PaymentIntent if not expanded
+  if (!charge) {
+    const charges = await stripe.charges.list({
+      payment_intent: paymentIntentId,
+      limit: 1,
+    });
+    charge = charges.data[0] ?? null;
+  }
+
+  if (!charge) {
+    return { balanceTxn: null, charge: null };
+  }
+
+  // 1. Already expanded on latest_charge
+  if (charge.balance_transaction && typeof charge.balance_transaction !== 'string') {
+    return { balanceTxn: charge.balance_transaction, charge };
+  }
+
+  // 2. Retrieve directly by balance_transaction ID string (txn_...)
+  if (typeof charge.balance_transaction === 'string' && charge.balance_transaction) {
+    const txn = await stripe.balanceTransactions.retrieve(charge.balance_transaction);
+    return { balanceTxn: txn, charge };
+  }
+
+  // 3. Query balance transactions by charge ID (ch_...), not PaymentIntent ID (pi_...)
+  const balanceTxns = await stripe.balanceTransactions.list({
+    source: charge.id,
+    limit: 1,
+  });
+
+  return { balanceTxn: balanceTxns.data[0] ?? null, charge };
 }
 
 /**
- * Retrieve and store actual Stripe fees for an order
+ * Retrieve and store actual Stripe fees for an order.
  *
  * Fetches balance transaction data from Stripe and updates the order
  * with actual fees charged (may differ from estimates).
@@ -43,169 +116,161 @@ export async function retrieveAndStoreActualFees(
   paymentIntent: string,
   isTest: boolean = false
 ): Promise<void> {
-  // Validate inputs
   if (!orderId || !paymentIntent) {
     console.log('[FEES_RETRIEVER] Missing required parameters', {
-      hasOrderId: !!orderId,
-      hasPaymentIntent: !!paymentIntent
+      hasOrderId: Boolean(orderId),
+      hasPaymentIntent: Boolean(paymentIntent),
     });
     return;
   }
+
+  const mode = isTest ? 'test' : 'production';
+  const orderRef = maskId(orderId);
+  const piRef = maskId(paymentIntent);
 
   try {
     const stripe = getStripeClient(isTest);
 
     if (!stripe) {
       console.warn('[FEES_RETRIEVER] Stripe client not available', {
-        mode: isTest ? 'test' : 'production',
-        client: null
+        mode,
+        client: null,
       });
       return;
     }
 
     console.log('[FEES_RETRIEVER] Attempting fee retrieval', {
-      orderId: orderId.substring(0, 10) + '...',
-      paymentIntent: paymentIntent.substring(0, 10) + '...',
-      mode: isTest ? 'test' : 'production',
-      timestamp: new Date().toISOString()
+      orderId: orderRef,
+      paymentIntent: piRef,
+      mode,
+      timestamp: new Date().toISOString(),
     });
 
-    // Fetch balance transactions
-    const balanceTxns = await stripe.balanceTransactions.list({
-      source: paymentIntent,
-      limit: 1,
-    });
+    const { balanceTxn, charge } = await resolveBalanceTransaction(stripe, paymentIntent);
 
-    if (!balanceTxns.data || balanceTxns.data.length === 0) {
-      console.log('[FEES_RETRIEVER] Balance transaction not found, trying alternate method', {
-        orderId: orderId.substring(0, 10) + '...',
-        mode: isTest ? 'test' : 'production'
-      });
+    if (balanceTxn) {
+      const actualStripeFees: ActualStripeFees = {
+        fees_cents: balanceTxn.fee,
+        fees_usd: (balanceTxn.fee / 100).toFixed(2),
+        net_cents: balanceTxn.net,
+        net_usd: (balanceTxn.net / 100).toFixed(2),
+        amount_cents: balanceTxn.amount,
+        amount_usd: (balanceTxn.amount / 100).toFixed(2),
+        retrieved_at: new Date().toISOString(),
+        source: 'balance_transaction',
+      };
 
-      try {
-        const charges = await stripe.charges.list({
-          payment_intent: paymentIntent,
-          limit: 1,
-        });
-
-        if (charges.data && charges.data.length > 0) {
-          const charge = charges.data[0];
-
-          // Stripe fee info is in balance_transaction, not directly on charge
-          // For now, use the charge.amount (total collected) and amount_refunded
-          const netAmount = charge.amount - (charge.amount_refunded || 0);
-
-          const actualStripeFees: ActualStripeFees = {
-            fees_cents: 0, // Will be populated by balance transaction retry
-            fees_usd: '0.00',
-            net_cents: netAmount,
-            net_usd: (netAmount / 100).toFixed(2),
-            amount_cents: charge.amount,
-            amount_usd: (charge.amount / 100).toFixed(2),
-            retrieved_at: new Date().toISOString(),
-            source: 'charge_lookup',
-          };
-
-          console.log('[FEES_RETRIEVER] Charge data retrieved (fees pending balance transaction)', {
-            orderId: orderId.substring(0, 10) + '...',
-            chargeAmount: actualStripeFees.amount_usd,
-            netAmount: actualStripeFees.net_usd,
-            note: 'Stripe fee details available via balance_transaction only'
-          });
-
-          await updateOrderWithFees(orderId, actualStripeFees);
-          return;
-        }
-      } catch (chargeError) {
-        console.log('[FEES_RETRIEVER] Charge lookup failed:', chargeError?.message);
-      }
-
-      console.log('[FEES_RETRIEVER] No fee data available yet - will retry', {
-        orderId: orderId.substring(0, 10) + '...',
-        reason: 'Balance transactions and charges not yet available'
-      });
+      await updateOrderWithFees(orderId, actualStripeFees, 'success');
       return;
     }
 
-    const txn = balanceTxns.data[0];
+    if (charge) {
+      const netAmount = charge.amount - (charge.amount_refunded || 0);
+      const pendingFees: ActualStripeFees = {
+        fees_cents: 0,
+        fees_usd: '0.00',
+        net_cents: netAmount,
+        net_usd: (netAmount / 100).toFixed(2),
+        amount_cents: charge.amount,
+        amount_usd: (charge.amount / 100).toFixed(2),
+        retrieved_at: new Date().toISOString(),
+        source: 'charge_lookup',
+      };
 
-    // Format fee data
-    const actualStripeFees: ActualStripeFees = {
-      fees_cents: txn.fee,
-      fees_usd: (txn.fee / 100).toFixed(2),
-      net_cents: txn.net,
-      net_usd: (txn.net / 100).toFixed(2),
-      amount_cents: txn.amount,
-      amount_usd: (txn.amount / 100).toFixed(2),
-      retrieved_at: new Date().toISOString(),
-    };
+      console.log('[FEES_RETRIEVER] Charge data retrieved (fees pending balance transaction)', {
+        orderId: orderRef,
+        chargeId: maskId(charge.id),
+        chargeAmount: pendingFees.amount_usd,
+        netAmount: pendingFees.net_usd,
+        note: 'Stripe fee details available via balance_transaction only',
+      });
 
-    // Update order with actual fees
-    await updateOrderWithFees(orderId, actualStripeFees);
-  } catch (error) {
-    console.error('[FEES_RETRIEVER] Fee retrieval failed', {
-      orderId: orderId.substring(0, 10) + '...',
-      mode: isTest ? 'test' : 'production',
-      error: error?.message
+      await updateOrderWithFees(orderId, pendingFees, 'pending');
+      return;
+    }
+
+    console.log('[FEES_RETRIEVER] No fee data available yet - will retry', {
+      orderId: orderRef,
+      paymentIntent: piRef,
+      mode,
+      reason: 'Balance transactions and charges not yet available',
     });
-    await markRetrievalFailure(orderId, error?.message);
+  } catch (error: unknown) {
+    const message = getErrorMessage(error);
+    console.error('[FEES_RETRIEVER] Fee retrieval failed', {
+      orderId: orderRef,
+      mode,
+      error: message,
+    });
+    await markRetrievalFailure(orderId, message);
   }
 }
 
 /**
- * Update order with retrieved fees
+ * Update order with retrieved fees.
  *
  * @async
  * @private
  * @param {string} orderId - Order document ID
  * @param {ActualStripeFees} fees - Fees data to store
+ * @param {FeeRetrievalStatus} status - Retrieval status
  * @returns {Promise<void>}
  */
-async function updateOrderWithFees(orderId: string, fees: ActualStripeFees): Promise<void> {
+async function updateOrderWithFees(
+  orderId: string,
+  fees: ActualStripeFees,
+  status: FeeRetrievalStatus = 'success'
+): Promise<void> {
+  const orderRef = maskId(orderId);
+
   try {
     const order = await strapi.documents('api::order.order').findOne({
-      documentId: orderId
+      documentId: orderId,
     });
 
     if (!order) {
       console.warn('[FEES_RETRIEVER] Order not found', {
-        orderId: orderId.substring(0, 10) + '...'
+        orderId: orderRef,
       });
       return;
     }
 
-    const existingExtra = (order.extra as Record<string, any>) || {};
+    const existingExtra =
+      order.extra && typeof order.extra === 'object'
+        ? (order.extra as Record<string, unknown>)
+        : {};
 
     const updatedExtra = {
       ...existingExtra,
       stripe_actual_fees: fees,
-      fees_retrieval_status: 'success',
+      fees_retrieval_status: status,
     };
 
     await strapi.documents('api::order.order').update({
       documentId: orderId,
       data: {
-        extra: updatedExtra
-      }
-    } as any);
+        extra: updatedExtra,
+      },
+    });
 
     console.log('[FEES_RETRIEVER] Order updated successfully', {
-      orderId: orderId.substring(0, 10) + '...',
+      orderId: orderRef,
+      status,
       feesUsd: fees.fees_usd,
       netUsd: fees.net_usd,
-      amountUsd: fees.amount_usd
+      amountUsd: fees.amount_usd,
     });
-  } catch (error) {
+  } catch (error: unknown) {
     console.error('[FEES_RETRIEVER] Failed to update order', {
-      orderId: orderId.substring(0, 10) + '...',
-      error: error?.message
+      orderId: orderRef,
+      error: getErrorMessage(error),
     });
     throw error;
   }
 }
 
 /**
- * Mark order as having failed fee retrieval
+ * Mark order as having failed fee retrieval.
  *
  * @async
  * @private
@@ -214,19 +279,24 @@ async function updateOrderWithFees(orderId: string, fees: ActualStripeFees): Pro
  * @returns {Promise<void>}
  */
 async function markRetrievalFailure(orderId: string, errorMessage: string): Promise<void> {
+  const orderRef = maskId(orderId);
+
   try {
     const order = await strapi.documents('api::order.order').findOne({
-      documentId: orderId
+      documentId: orderId,
     });
 
     if (!order) {
       console.warn('[FEES_RETRIEVER] Could not mark failure - order not found', {
-        orderId: orderId.substring(0, 10) + '...'
+        orderId: orderRef,
       });
       return;
     }
 
-    const existingExtra = (order.extra as Record<string, any>) || {};
+    const existingExtra =
+      order.extra && typeof order.extra === 'object'
+        ? (order.extra as Record<string, unknown>)
+        : {};
 
     const updatedExtra = {
       ...existingExtra,
@@ -238,25 +308,25 @@ async function markRetrievalFailure(orderId: string, errorMessage: string): Prom
     await strapi.documents('api::order.order').update({
       documentId: orderId,
       data: {
-        extra: updatedExtra
-      }
-    } as any);
+        extra: updatedExtra,
+      },
+    });
 
     console.log('[FEES_RETRIEVER] Marked order as failed fee retrieval', {
-      orderId: orderId.substring(0, 10) + '...',
-      error: errorMessage
+      orderId: orderRef,
+      error: errorMessage,
     });
-  } catch (updateError) {
+  } catch (updateError: unknown) {
     console.error('[FEES_RETRIEVER] Failed to mark retrieval error', {
-      orderId: orderId.substring(0, 10) + '...',
+      orderId: orderRef,
       originalError: errorMessage,
-      updateError: updateError?.message
+      updateError: getErrorMessage(updateError),
     });
   }
 }
 
 /**
- * Schedule deferred fee retrieval with configurable delay
+ * Schedule deferred fee retrieval with configurable delay.
  *
  * Non-blocking operation that retries fee retrieval after a specified delay.
  * Useful when balance transactions are not immediately available.
@@ -276,28 +346,36 @@ export async function deferredFeeRetrieval(
   isTest: boolean = false,
   delayMs: number = 2000
 ): Promise<void> {
+  if (!orderId || !paymentIntent) {
+    return;
+  }
+
+  const mode = isTest ? 'test' : 'production';
+  const orderRef = maskId(orderId);
+
   console.log('[FEES_RETRIEVER] Scheduling deferred retrieval', {
-    orderId: orderId.substring(0, 10) + '...',
-    paymentIntent: paymentIntent.substring(0, 10) + '...',
-    mode: isTest ? 'test' : 'production',
+    orderId: orderRef,
+    paymentIntent: maskId(paymentIntent),
+    mode,
     delayMs,
-    scheduledFor: new Date(Date.now() + delayMs).toISOString()
+    scheduledFor: new Date(Date.now() + delayMs).toISOString(),
   });
 
-  setTimeout(async () => {
+  const timer = setTimeout(() => {
     console.log('[FEES_RETRIEVER] Executing deferred retrieval', {
-      orderId: orderId.substring(0, 10) + '...',
-      mode: isTest ? 'test' : 'production'
+      orderId: orderRef,
+      mode,
     });
 
-    try {
-      await retrieveAndStoreActualFees(orderId, paymentIntent, isTest);
-    } catch (error) {
+    void retrieveAndStoreActualFees(orderId, paymentIntent, isTest).catch((error: unknown) => {
       console.error('[FEES_RETRIEVER] Deferred retrieval exception', {
-        orderId: orderId.substring(0, 10) + '...',
-        mode: isTest ? 'test' : 'production',
-        error: error?.message
+        orderId: orderRef,
+        mode,
+        error: getErrorMessage(error),
       });
-    }
+    });
   }, delayMs);
+
+  // Allow Node process to exit cleanly if only a retry timer is pending
+  timer.unref?.();
 }

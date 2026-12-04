@@ -119,7 +119,7 @@ export default factories.createCoreService('api::subscriber.subscriber', ({ stra
     if (!subscriber) {
       subscriber = await subscriberDocuments.create({
         data: {
-          Email: email,
+          email,
           active: true,
           stores: [storeDocumentId],
           sync_status: 'pending'
@@ -184,7 +184,7 @@ export default factories.createCoreService('api::subscriber.subscriber', ({ stra
         data: {
           subscriber: subscriber.documentId,
           list: targetList.documentId,
-          status: 'subscribed',
+          membership_status: 'subscribed',
           subscribed_at: new Date().toISOString(),
           source: input?.source || 'api_subscribe',
           last_synced_at: null
@@ -604,7 +604,7 @@ export default factories.createCoreService('api::subscriber.subscriber', ({ stra
       await membershipDocuments.update({
         documentId: membershipRows[0].documentId,
         data: {
-          status: upsert.success ? 'subscribed' : 'invalid',
+          membership_status: upsert.success ? 'subscribed' : 'invalid',
           sendgrid_contact_id: upsert.contactId || membershipRows[0].sendgrid_contact_id || null,
           last_synced_at: syncedAt
         }
@@ -681,7 +681,7 @@ export default factories.createCoreService('api::subscriber.subscriber', ({ stra
         filters: {
           subscriber: { documentId: { $eq: subscriber.documentId } },
           list: { documentId: { $in: listIds } },
-          status: { $ne: 'unsubscribed' },
+          membership_status: { $ne: 'unsubscribed' },
         },
         limit: 200,
       }) as any[];
@@ -689,7 +689,7 @@ export default factories.createCoreService('api::subscriber.subscriber', ({ stra
       for (const membership of memberships) {
         await membershipDocuments.update({
           documentId: membership.documentId,
-          data: { status: 'unsubscribed', unsubscribed_at: now, unsubscribe_reason: 'user_request' },
+          data: { membership_status: 'unsubscribed', unsubscribed_at: now, unsubscribe_reason: 'user_request' },
         });
       }
     }
@@ -794,7 +794,7 @@ export default factories.createCoreService('api::subscriber.subscriber', ({ stra
         },
         memberships: memberships.map((membership) => ({
           documentId: membership.documentId,
-          status: membership.status,
+          membership_status: membership.membership_status,
           subscribed_at: membership.subscribed_at,
           unsubscribed_at: membership.unsubscribed_at,
           sendgrid_contact_id: membership.sendgrid_contact_id,

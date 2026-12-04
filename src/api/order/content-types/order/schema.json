@@ -23,7 +23,7 @@
     "currency": {
       "type": "string"
     },
-    "status": {
+    "order_status": {
       "type": "enumeration",
       "enum": [
         "open",

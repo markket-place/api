@@ -25,6 +25,12 @@
 - [ ] api: endpoint to inbox store, in order details screen
 - [ ] api: endpoint to view inbox, in order details screen
 
+### v0.9.28
+
+[PR#192](https://github.com/markket-place/api/pull/192)
+
+- [x] api: order_status corrections
+
 ### v0.9.25
 
 [PR#189](https://github.com/markket-place/api/pull/189)

@@ -844,7 +844,7 @@ async function buildStoreMembersPayload(strapi: any, store: any) {
   const membershipRows = await membershipDocuments.findMany({
     filters: {
       store: { documentId: store.documentId },
-      status: 'active',
+      membership_status: 'active',
     } as any,
     populate: ['user', 'invited_by'],
     sort: [{ joined_at: 'asc' }, { createdAt: 'asc' }],
@@ -861,7 +861,7 @@ async function buildStoreMembersPayload(strapi: any, store: any) {
     membersByUserId.set(Number(memberUser.id), {
       user: memberUser,
       role: row?.role || 'editor',
-      status: row?.status || 'active',
+      membership_status: row?.status || 'active',
       joinedAt: row?.joined_at || row?.createdAt || null,
       invitedBy: formatDashboardUser(row?.invited_by),
       source: 'membership',
@@ -879,7 +879,7 @@ async function buildStoreMembersPayload(strapi: any, store: any) {
     membersByUserId.set(Number(memberUser.id), {
       user: memberUser,
       role: ownerId && Number(memberUser.id) === ownerId ? 'owner' : 'editor',
-      status: 'active',
+      membership_status: 'active',
       joinedAt: null,
       invitedBy: null,
       source: 'legacy_users',
@@ -892,7 +892,7 @@ async function buildStoreMembersPayload(strapi: any, store: any) {
       membersByUserId.set(ownerId, {
         user: ownerUser,
         role: 'owner',
-        status: 'active',
+        membership_status: 'active',
         joinedAt: null,
         invitedBy: null,
         source: 'owner_relation',
@@ -1134,9 +1134,9 @@ export default {
 
         const groupedKey = `${storeId}:${threadKey}`;
         const direction = String(row?.Direction || '').toLowerCase();
-        const estado = String(row?.Estado || '').toLowerCase();
+        const message_status = String(row?.message_status || '').toLowerCase();
         const archived = Boolean(row?.Archived === true);
-        const isUnreadIncoming = !archived && direction === 'incoming' && ['new', 'unread'].includes(estado);
+        const isUnreadIncoming = !archived && direction === 'incoming' && ['new', 'unread'].includes(message_status);
 
         if (direction === 'incoming') {
           incomingMessages += 1;
@@ -1158,10 +1158,10 @@ export default {
             key: groupedKey,
             threadKey,
             store: storesById.get(storeId),
-            subject: row?.Name || null,
-            latestMessage: row?.Message || null,
-            latestDirection: row?.Direction || null,
-            latestEstado: row?.Estado || null,
+            subject: row?.name || null,
+            latestMessage: row?.message || null,
+            latestDirection: row?.direction || null,
+            latestEstado: row?.message_status || null,
             latestEmail: row?.email || null,
             latestAt: row?.createdAt || row?.updatedAt || null,
             archived,
@@ -1408,7 +1408,7 @@ export default {
             store: created.documentId,
             user: user.id,
             role: 'owner',
-            status: 'active',
+            membership_status: 'active',
             joined_at: new Date().toISOString(),
           } as any,
         });
@@ -2009,7 +2009,6 @@ export default {
             { [titleField]: { $containsi: searchTerm } },
             { keywords: { $containsi: searchTerm } },
             { description: { $containsi: searchTerm } },
-            { Description: { $containsi: searchTerm } },
           ];
 
           if (config.contentField) {

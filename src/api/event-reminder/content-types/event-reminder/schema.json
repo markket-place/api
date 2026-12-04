@@ -25,7 +25,7 @@
       "type": "datetime",
       "required": true
     },
-    "status": {
+    "reminder_status": {
       "type": "enumeration",
       "enum": ["pending", "sent", "failed", "cancelled"],
       "default": "pending",
