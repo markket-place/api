@@ -160,7 +160,7 @@ export async function handleCheckoutSessionCompleted(
   // Find existing order by payment link
   let order = sessionData.paymentLinkId ? await strapi.db.query('api::order.order').findOne({
     where: { stripe_payment_id: sessionData.paymentLinkId },
-    populate: ['store.users', 'store.settings', 'shipping_Address', 'buyer', 'details', 'payment_attempts']
+    populate: ['store.users', 'store.settings', 'shipping_address', 'buyer', 'details', 'payment_attempts']
   }) : null;
 
   if (!order) {
@@ -180,7 +180,7 @@ export async function handleCheckoutSessionCompleted(
     };
 
     order = await strapi.service('api::order.order').update(order.documentId, {
-      populate: ['shipping_address', 'store', 'Details'],
+      populate: ['shipping_address', 'store', 'details'],
       data: {
         status: 'paid',
         payment_attempts: [...prevAttempts, newAttempt],

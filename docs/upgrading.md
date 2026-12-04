@@ -21,8 +21,8 @@ V0.8.0 introduces normalization of attribute names from PascalCase to camelCase 
 - `Currency` → `currency`
 - `Status` → `status`
 - `Details` → `details`
-- `Shipping_Address` → `shippingAddress`
-- `Payment_attempts` → `paymentAttempts`
+- `Shipping_Address` → `shipping_address`
+- `Payment_attempts` → `payment_attempts`
 
 ## Page Schema Changes
 - `Title` → `title`

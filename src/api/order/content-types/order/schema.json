@@ -40,7 +40,7 @@
     "stripe_payment_id": {
       "type": "string"
     },
-    "shippingAddress": {
+    "shipping_address": {
       "type": "component",
       "repeatable": false,
       "component": "common.address"
@@ -81,7 +81,7 @@
       "relation": "oneToOne",
       "target": "plugin::users-permissions.user"
     },
-    "paymentAttempts": {
+    "payment_attempts": {
       "label": "Payment Attempts",
       "type": "component",
       "repeatable": true,

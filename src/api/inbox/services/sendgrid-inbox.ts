@@ -611,16 +611,17 @@ export async function sendSendGridOutboundEmail({ strapi, ctx }: InboxContext) {
   };
 
   if (!isDraftRequest) {
-    const sgMail = await import('@sendgrid/mail');
-    const mail = sgMail.default;
-    const apiKey = process.env.SENDGRID_API_KEY;
+    /** @TODO reimplement with zoho */
+    // const sgMail = await import('@sendgrid/mail');
+    // const mail = sgMail.default;
+    // const apiKey = process.env.SENDGRID_API_KEY;
 
-    if (!apiKey) {
-      throw new Error('SendGrid API key is not configured');
-    }
+    // if (!apiKey) {
+    //   throw new Error('SendGrid API key is not configured');
+    // }
 
-    mail.setApiKey(apiKey);
-    await mail.send(emailData);
+    // mail.setApiKey(apiKey);
+    // await mail.send(emailData);
   }
 
   const outboundRecord = await strapi.documents('api::inbox.inbox').create({
