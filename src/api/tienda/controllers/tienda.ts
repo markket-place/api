@@ -1134,9 +1134,9 @@ export default {
 
         const groupedKey = `${storeId}:${threadKey}`;
         const direction = String(row?.Direction || '').toLowerCase();
-        const estado = String(row?.Estado || '').toLowerCase();
+        const message_status = String(row?.message_status || '').toLowerCase();
         const archived = Boolean(row?.Archived === true);
-        const isUnreadIncoming = !archived && direction === 'incoming' && ['new', 'unread'].includes(estado);
+        const isUnreadIncoming = !archived && direction === 'incoming' && ['new', 'unread'].includes(message_status);
 
         if (direction === 'incoming') {
           incomingMessages += 1;
@@ -1158,10 +1158,10 @@ export default {
             key: groupedKey,
             threadKey,
             store: storesById.get(storeId),
-            subject: row?.Name || null,
-            latestMessage: row?.Message || null,
-            latestDirection: row?.Direction || null,
-            latestEstado: row?.Estado || null,
+            subject: row?.name || null,
+            latestMessage: row?.message || null,
+            latestDirection: row?.direction || null,
+            latestEstado: row?.message_status || null,
             latestEmail: row?.email || null,
             latestAt: row?.createdAt || row?.updatedAt || null,
             archived,

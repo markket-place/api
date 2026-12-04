@@ -48,13 +48,13 @@ function summarizeOrderInboxThread(messages: any): any | null {
 
   return {
     documentId: anchor?.documentId || latest?.documentId || null,
-    threadKey: anchor?.ThreadKey || null,
+    threadKey: anchor?.threadKey || null,
     messagesCount: rows.length,
     customerEmail: latest?.email || null,
     latestMessageAt: latest?.createdAt || null,
-    latestDirection: latest?.Direction || null,
-    latestSubject: latest?.Name || null,
-    latestEstado: latest?.Estado || null,
+    latestDirection: latest?.direction || null,
+    latestSubject: latest?.name || null,
+    latestEstado: latest?.message_status || null,
     latestPreview: String(latest?.Message || '').trim().slice(0, 180) || null,
   };
 }
@@ -322,7 +322,7 @@ export default {
           stores: { documentId: scope.store.documentId },
           ...(q ? {
             $or: [
-              { Email: { $containsi: q } },
+              { email: { $containsi: q } },
               { sendgrid_contact_id: { $containsi: q } },
             ],
           } : {}),

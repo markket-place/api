@@ -175,11 +175,6 @@ GET /api/inbox/thread/nhkocvfz19s8bc9lkelkuomb?includeMessages=true
 Authorization: Bearer {JWT}
 ```
 
-Case-sensitive keys:
-- Internal Strapi attribute key is `Estado` (capital `E`) in the content type schema.
-- Inbox API query/response key is `estado` (lowercase) for `GET /api/inbox`.
-- Inbox API publication key is `publicationState` (`draft` or `published`), separate from `estado`.
-
 Thread grouping behavior:
 - First priority: explicit thread references (`threadKey`, `in-reply-to`, `references`, `parentMessageId`).
 - Fallback: grouped by participant pair + normalized subject.
@@ -210,7 +205,7 @@ Authorization: Bearer {JWT}
       "store": "my-store",
       "storeId": "store_document_id",
       "direction": "incoming",
-      "estado": "new",
+      "message_status": "new",
       "publicationState": "published",
       "published": true,
       "fromAddress": "buyer@example.com",
@@ -273,17 +268,12 @@ Authorization: Bearer {JWT}
 
 `POST /api/inbox/outbound`
 
-- `estado` accepts only `draft` or `sent`.
+- `message_status` accepts only `draft` or `sent`.
 - `draft` accepts boolean.
 - `published` accepts boolean.
 
 Rules:
 - Send + publish when none of the draft flags are set.
-- Save draft when any draft input is set (`draft=true`, `published=false`, or `estado=draft`).
-- Conflicting combinations are rejected with `400`:
-  - `draft=true` with `published=true`
-  - `estado=draft` with `published=true`
-  - `estado=sent` with draft inputs
 
 Thread continuity for outbound:
 - By default, outbound `from` is `${store.slug}@${MARKKET_EMAIL_DOMAIN}` (for example `my-store@markket.place`) when `from` is not provided.

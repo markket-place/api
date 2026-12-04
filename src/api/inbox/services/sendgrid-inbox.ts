@@ -308,12 +308,12 @@ export async function ensureOrderInboxThreadRecord(params: {
   const inboxUserId = await resolveInboxUser(strapi, store, { state: {} });
   const storeMailbox = `${routingKey || 'store'}@${getMailDomain()}`;
   const subject = `Order ${orderDocumentId.slice(0, 8)} created`;
-  const amount = order?.Amount;
-  const currency = String(order?.Currency || '').trim().toUpperCase() || 'USD';
+  const amount = order?.amount;
+  const currency = String(order?.currency || '').trim().toUpperCase() || 'USD';
   const amountText = typeof amount === 'number' || typeof amount === 'string' ? `${amount} ${currency}` : currency;
   const messageBody = [
     `Customer ${customerEmail} placed order ${orderDocumentId}.`,
-    `Status: ${String(order?.Status || 'paid')}.`,
+    `Status: ${String(order?.order_status || 'paid')}.`,
     `Amount: ${amountText}.`,
     'Reply from inbox to continue communication.',
   ].join(' ');
@@ -322,19 +322,19 @@ export async function ensureOrderInboxThreadRecord(params: {
 
   const inboxRecord = await strapi.documents('api::inbox.inbox').create({
     data: {
-      Name: subject,
-      Message: messageBody,
+      name: subject,
+      message: messageBody,
       email: customerEmail,
       store: { connect: [{ documentId: storeDocumentId }] },
       order: { connect: [{ documentId: orderDocumentId }] },
       user: inboxUserId ? { connect: [{ id: inboxUserId }] } : undefined,
-      Direction: 'incoming',
-      ThreadKey: threadKey,
-      RoutingKey: routingKey,
-      FromAddress: customerEmail,
-      ToAddress: storeMailbox,
-      MessageId: messageId,
-      Metadata: buildInboxMetadata({
+      direction: 'incoming',
+      threadKey: threadKey,
+      routingKey: routingKey,
+      fromAddress: customerEmail,
+      toAddress: storeMailbox,
+      messageId: messageId,
+      metadata: buildInboxMetadata({
         source: 'order-system',
         threadKey,
         routingKey,
@@ -345,7 +345,7 @@ export async function ensureOrderInboxThreadRecord(params: {
         receivedAt: new Date().toISOString(),
         envelope: { from: customerEmail, to: storeMailbox },
       }),
-      Estado: 'new',
+      message_status: 'new',
     },
   });
 
@@ -463,20 +463,20 @@ export async function createInboxThreadRecord({ strapi, ctx }: InboxContext) {
 
   const inboxRecord = await strapi.documents('api::inbox.inbox').create({
     data: {
-      Name: subject,
-      Message: messageBody,
+      name: subject,
+      message: messageBody,
       email: senderEmail,
       store: store?.documentId ? { connect: [{ documentId: store.documentId }] } : undefined,
       user: inboxUserId ? { connect: [{ id: inboxUserId }] } : undefined,
       parentMessageId: existingThread?.documentId ? { connect: [{ documentId: existingThread.documentId }] } : undefined,
-      Direction: 'incoming',
-      ThreadKey: threadKey,
-      RoutingKey: routingKey || null,
-      FromAddress: senderEmail,
-      ToAddress: recipientEmail,
-      MessageId: messageId,
-      BodyHtml: body.html || null,
-      Metadata: buildInboxMetadata({
+      direction: 'incoming',
+      threadKey: threadKey,
+      routingKey: routingKey || null,
+      fromAddress: senderEmail,
+      toAddress: recipientEmail,
+      messageId: messageId,
+      bodyHtml: body.html || null,
+      metadata: buildInboxMetadata({
         source: 'sendgrid-inbound',
         threadKey,
         routingKey,
@@ -568,7 +568,7 @@ export async function sendSendGridOutboundEmail({ strapi, ctx }: InboxContext) {
   const fromName = extractDisplayName(payload?.from);
   const subject = buildReplySubject(
     payload?.subject,
-    existingThread?.Name || existingThread?.Metadata?.subject || null,
+    existingThread?.name || existingThread?.metadata?.subject || null,
   );
   const threadKey = existingThread?.ThreadKey
     || payload?.threadKey
@@ -600,15 +600,15 @@ export async function sendSendGridOutboundEmail({ strapi, ctx }: InboxContext) {
     outboundHeaders.References = references.map((entry) => formatMessageIdHeader(entry)).join(' ');
   }
 
-  const emailData = {
-    to: toAddress,
-    from: fromEmail,
-    replyTo: fromEmail,
-    subject,
-    text: plainText,
-    html: htmlBody || `<p>${plainText}</p>`,
-    ...(Object.keys(outboundHeaders).length > 0 ? { headers: outboundHeaders } : {}),
-  };
+  // const emailData = {
+  //   to: toAddress,
+  //   from: fromEmail,
+  //   replyTo: fromEmail,
+  //   subject,
+  //   text: plainText,
+  //   html: htmlBody || `<p>${plainText}</p>`,
+  //   ...(Object.keys(outboundHeaders).length > 0 ? { headers: outboundHeaders } : {}),
+  // };
 
   if (!isDraftRequest) {
     /** @TODO reimplement with zoho */
@@ -626,19 +626,19 @@ export async function sendSendGridOutboundEmail({ strapi, ctx }: InboxContext) {
 
   const outboundRecord = await strapi.documents('api::inbox.inbox').create({
     data: {
-      Name: subject,
-      Message: plainText,
+      name: subject,
+      message: plainText,
       email: toAddress,
       store: store?.documentId ? { connect: [{ documentId: store.documentId }] } : undefined,
       user: inboxUserId ? { connect: [{ id: inboxUserId }] } : undefined,
       parentMessageId: existingThread?.documentId ? { connect: [{ documentId: existingThread.documentId }] } : undefined,
-      Direction: 'outgoing',
-      ThreadKey: threadKey,
-      RoutingKey: routingKey,
-      FromAddress: fromEmail,
-      ToAddress: toAddress,
-      BodyHtml: htmlBody || null,
-      Metadata: buildInboxMetadata({
+      direction: 'outgoing',
+      threadKey: threadKey,
+      routingKey: routingKey,
+      fromAddress: fromEmail,
+      toAddress: toAddress,
+      bodyHtml: htmlBody || null,
+      metadata: buildInboxMetadata({
         source: isDraftRequest ? 'sendgrid-outbound-draft' : 'sendgrid-outbound',
         threadKey,
         routingKey,
@@ -653,7 +653,7 @@ export async function sendSendGridOutboundEmail({ strapi, ctx }: InboxContext) {
         sentAt: isDraftRequest ? undefined : new Date().toISOString(),
         envelope: { from: fromEmail, to: toAddress },
       }),
-      Estado: isDraftRequest ? 'draft' : 'sent',
+      message_status: isDraftRequest ? 'draft' : 'sent',
     },
   });
 
@@ -853,7 +853,7 @@ export async function listInboxThreadsForUser({ strapi, ctx }: InboxContext) {
   const sortByRaw = String(query.sortBy || query.sort || 'latestMessageAt').trim();
   const sortOrderRaw = String(query.sortOrder || query.order || 'desc').trim().toLowerCase();
   const sortOrder = sortOrderRaw === 'asc' ? 'asc' : 'desc';
-  const sortBy = ['latestMessageAt', 'subject', 'store', 'direction', 'estado', 'publicationState'].includes(sortByRaw)
+  const sortBy = ['latestMessageAt', 'subject', 'store', 'direction', 'message_status', 'publicationState'].includes(sortByRaw)
     ? sortByRaw
     : 'latestMessageAt';
 
@@ -871,7 +871,7 @@ export async function listInboxThreadsForUser({ strapi, ctx }: InboxContext) {
 
   const grouped = new Map<string, any[]>();
   for (const row of inboxRecords) {
-    const key = row.ThreadKey || row.documentId;
+    const key = row.threadKey || row.documentId;
     if (!grouped.has(key)) grouped.set(key, []);
     grouped.get(key)!.push(row);
   }
@@ -882,14 +882,15 @@ export async function listInboxThreadsForUser({ strapi, ctx }: InboxContext) {
       const bDate = new Date(b.createdAt || 0).getTime();
       return aDate - bDate;
     });
+
     const latest = sortedItems[sortedItems.length - 1] || sortedItems[0];
-    const latestMetadata = latest?.Metadata || {};
-    const fromEmail = latest?.FromAddress || latest?.email || latestMetadata?.envelopeFrom || null;
+    const latestMetadata = latest?.metadata || {};
+    const fromEmail = latest?.fromAddress || latest?.email || latestMetadata?.envelopeFrom || null;
     const toEmail = latest?.ToAddress || latestMetadata?.envelopeTo || null;
     const fromName = latestMetadata?.fromName || extractDisplayName(latestMetadata?.rawFrom) || null;
     const toName = latestMetadata?.toName || extractDisplayName(latestMetadata?.rawTo) || null;
-    const contactEmail = latest?.Direction === 'incoming' ? fromEmail : toEmail;
-    const contactName = latest?.Direction === 'incoming' ? fromName : toName;
+    const contactEmail = latest?.direction === 'incoming' ? fromEmail : toEmail;
+    const contactName = latest?.direction === 'incoming' ? fromName : toName;
 
     const thread: Record<string, any> = {
       id: latest?.documentId,
@@ -897,8 +898,8 @@ export async function listInboxThreadsForUser({ strapi, ctx }: InboxContext) {
       subject: latest?.Name || 'Conversation',
       store: latest?.store?.slug || null,
       storeId: latest?.store?.documentId || null,
-      direction: latest?.Direction || 'incoming',
-      estado: latest?.Estado || 'new',
+      direction: latest?.direction || 'incoming',
+      estado: latest?.message_status || 'new',
       publicationState: latest?.publishedAt ? 'published' : 'draft',
       published: Boolean(latest?.publishedAt),
       fromAddress: fromEmail,
@@ -914,18 +915,18 @@ export async function listInboxThreadsForUser({ strapi, ctx }: InboxContext) {
         inReplyTo: normalizeMessageId(latest?.MessageId) || null,
         references: parseReferencesHeader(latestMetadata?.references),
       },
-      isArchived: Boolean(latest?.Archived),
-      isRead: latest?.Estado !== 'new',
+      isArchived: Boolean(latest?.archived),
+      isRead: latest?.message_status !== 'new',
       latestMessageAt: latest?.createdAt || null,
       messages: includeMessages ? sortedItems.map((item) => {
-        const itemMetadata = item.Metadata || {};
+        const itemMetadata = item.metadata || {};
         const itemFromName = itemMetadata?.fromName || extractDisplayName(itemMetadata?.rawFrom) || null;
         const itemToName = itemMetadata?.toName || extractDisplayName(itemMetadata?.rawTo) || null;
         const message: Record<string, any> = {
           id: item.documentId,
-          subject: item.Name,
-          body: item.Message,
-          direction: item.Direction,
+          subject: item.name,
+          body: item.message,
+          direction: item.direction,
           email: item.email,
           fromName: itemFromName,
           toName: itemToName,
@@ -933,19 +934,19 @@ export async function listInboxThreadsForUser({ strapi, ctx }: InboxContext) {
         };
 
         if (includeMetadata) {
-          message.metadata = item.Metadata || null;
+          message.metadata = item.metadata || null;
         }
 
         if (includeMessageDetails) {
-          message.estado = item.Estado || 'new';
+          message.message_status = item.message_status || 'new';
           message.publicationState = item.publishedAt ? 'published' : 'draft';
           message.published = Boolean(item.publishedAt);
           message.isArchived = Boolean(item.Archived);
-          message.fromAddress = item.FromAddress || null;
-          message.toAddress = item.ToAddress || null;
-          message.messageId = item.MessageId || null;
-          message.bodyHtml = item.BodyHtml || null;
-          message.routingKey = item.RoutingKey || null;
+          message.fromAddress = item.fromAddress || null;
+          message.toAddress = item.toAddress || null;
+          message.messageId = item.nessageId || null;
+          message.bodyHtml = item.bodyHtml || null;
+          message.routingKey = item.routingKey || null;
         }
 
         return message;
@@ -1097,9 +1098,9 @@ export async function updateInboxThreadState({ strapi, ctx }: InboxContext) {
   const inboxRecords = await strapi.documents('api::inbox.inbox').findMany({
     filters: {
       user: { id: userId },
-      ThreadKey: threadKey,
+      threadKey: threadKey,
     },
-    fields: ['documentId', 'Archived', 'Estado', 'publishedAt'],
+    fields: ['documentId', 'archived', 'message_status', 'publishedAt'],
   });
 
   if (!inboxRecords?.length) {
@@ -1115,7 +1116,7 @@ export async function updateInboxThreadState({ strapi, ctx }: InboxContext) {
       updateData.Archived = nextArchived;
     }
     if (nextEstado) {
-      updateData.Estado = nextEstado;
+      updateData.message_status = nextEstado;
     }
 
     await strapi.documents('api::inbox.inbox').update({

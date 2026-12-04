@@ -42,7 +42,7 @@ V0.8.0 introduces normalization of attribute names from PascalCase to camelCase 
 - `MessageId` → `messageId`
 - `BodyHtml` → `bodyHtml`
 - `Metadata` → `metadata`
-- `Estado` → `estado`
+- `Estado` → `message_status`
 
 ## Album Schema Changes
 - `SEO` → `seo`
