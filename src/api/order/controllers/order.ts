@@ -39,7 +39,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
 
     const orders = await strapi.documents('api::order.order').findMany({
       filters: {
-        Shipping_Address: {
+        shipping_address: {
           email: {
             $containsi: user.email,
           },

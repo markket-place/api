@@ -558,7 +558,7 @@ export const OrderStoreNotificationEmailHTML = (order: {
   currency: string,
   buyer?: { email: string },
   stripe_payment_id?: string,
-  shipping_Address?: {
+  shipping_address?: {
     name?: string,
     email?: string,
     street?: string,
@@ -579,7 +579,7 @@ export const OrderStoreNotificationEmailHTML = (order: {
   console.log('notification:order:store', { order: order?.documentId });
   const theme = resolveTheme(store as Store);
 
-  const formatAddress = (addr?: typeof order.shipping_Address) => {
+  const formatAddress = (addr?: typeof order.shipping_address) => {
     if (!addr) return 'No shipping address provided';
     return [
       addr.name,
@@ -590,7 +590,7 @@ export const OrderStoreNotificationEmailHTML = (order: {
     ].filter(Boolean).join('\n');
   };
 
-  const customer_email = order?.buyer?.email || order?.shipping_Address?.email;
+  const customer_email = order?.buyer?.email || order?.shipping_address?.email;
   const sessionId = order?.extra?.stripe_session_id;
   const receiptUrl = `https://markket.place/store/${store?.slug}/receipt?session_id=${sessionId || ''}`;
   const dashboardUrl = `https://markket.place/tienda/${store.slug}/crm?order_id=${order?.documentId}#crm-orders`;
@@ -611,9 +611,9 @@ export const OrderStoreNotificationEmailHTML = (order: {
         </ul>
       ` : ''}
 
-      ${order?.shipping_Address ? `
+      ${order?.shipping_address ? `
         <p style="margin:14px 0 6px 0;"><strong>Shipping address:</strong></p>
-        <pre style="margin:0;white-space:pre-wrap;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.6;">${escapeHtml(formatAddress(order.shipping_Address))}</pre>
+        <pre style="margin:0;white-space:pre-wrap;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.6;">${escapeHtml(formatAddress(order.shipping_address))}</pre>
       ` : ''}
     `, theme)}
     ${renderButton('View receipt', receiptUrl, theme)}

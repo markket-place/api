@@ -245,7 +245,7 @@ export default {
     const items = await strapi.documents('api::order.order').findMany({
       filters: {
         documentId: { $eq: documentId },
-        shipping_Address: {
+        shipping_address: {
           email: {
             $eqi: email,
           },

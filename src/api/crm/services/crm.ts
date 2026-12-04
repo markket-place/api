@@ -42,7 +42,7 @@ type StripeConnectStatusResult = {
   reason?: string;
 };
 
-const DEFAULT_CONNECT_DASHBOARD_URL = 'https://markket.place/dashboard/crm';
+const DEFAULT_CONNECT_DASHBOARD_URL = 'https://markket.place/tienda/crm';
 
 const INTEGRATION_REQUIREMENTS = {
   stripeConnect: {
@@ -109,7 +109,7 @@ function buildDefaultStripeUrls(store: any): { refreshUrl: string; returnUrl: st
 
   let dashboardUrl = dashboardFromSettings;
   if (!dashboardUrl && domainFromSettings) {
-    dashboardUrl = new URL('/dashboard/crm', domainFromSettings).toString();
+    dashboardUrl = new URL('/tienda/crm', domainFromSettings).toString();
   }
   if (!dashboardUrl) {
     dashboardUrl = DEFAULT_CONNECT_DASHBOARD_URL;

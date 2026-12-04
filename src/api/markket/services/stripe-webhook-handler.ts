@@ -87,7 +87,7 @@ function buildOrderData(
       currency: session.currency?.toUpperCase() || 'USD',
       status: Status || 'paid',
       store: session.metadata?.store_id || null,
-      shipping_Address: {
+      shipping_address: {
         name: sessionData.shipping?.name || session.customer_details?.name,
         email: sessionData.buyerEmail,
         street: sessionData.shipping?.address?.line1 || sessionData.shipping?.line1,
@@ -184,9 +184,9 @@ export async function handleCheckoutSessionCompleted(
       data: {
         status: 'paid',
         payment_attempts: [...prevAttempts, newAttempt],
-        shipping_Address: {
-          name: sessionData.shipping?.name || session.customer_details?.name || order.shipping_address?.name,
-          email: sessionData.buyerEmail || order.shipping_address?.email,
+        shipping_address: {
+          name: sessionData.shipping?.name || session.customer_details?.name || order?.shipping_address?.name,
+          email: sessionData.buyerEmail || order?.shipping_address?.email,
           street: sessionData.shipping?.address?.line1 || sessionData.shipping?.line1,
           street_2: sessionData.shipping?.address?.line2 || sessionData.shipping?.line2,
           city: sessionData.shipping?.address?.city || sessionData.shipping?.city,

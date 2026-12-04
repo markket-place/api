@@ -8,7 +8,7 @@ Base URL:
 Auth:
 - JWT required
 - Buyer identity is derived from authenticated user email
-- Order lookup currently matches `Shipping_Address.email` using case-insensitive email equality
+- Order lookup currently matches `shipping_address.email` using case-insensitive email equality
 - `GET /cliente/rsvps/:documentId` is public (`auth: false`) for email/QR deep links
 
 ## Endpoints
