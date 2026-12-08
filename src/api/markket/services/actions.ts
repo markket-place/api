@@ -28,7 +28,7 @@ const createAction = async (ctx: any) => {
     action = `stripe:${body.type}`;
   }
 
-  console.log(`markket.create execution path: ${action}, isWebhook?: ${isWebhook}`);
+  console.log(`markket.create execution path: ${action}, isWebhook?: ${body?.id}`);
 
   // 2. Unify Webhook Validation up front
   let verifiedEvent: any = null;

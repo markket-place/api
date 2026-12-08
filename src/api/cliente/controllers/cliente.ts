@@ -34,7 +34,7 @@ function sanitizeBuyerOrder(order: any): any {
   const {
     extensions,
     extra,
-    Payment_attempts,
+    payment_attempts,
     stripe_payment_id,
     ...rest
   } = order;
