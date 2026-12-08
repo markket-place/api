@@ -19,7 +19,7 @@ V0.8.0 introduces normalization of attribute names from PascalCase to camelCase 
 ## Order Schema Changes
 - `Amount` → `amount`
 - `Currency` → `currency`
-- `Status` → `status`
+- `Status` → `order_status`
 - `Details` → `details`
 - `Shipping_Address` → `shipping_address`
 - `Payment_attempts` → `payment_attempts`
