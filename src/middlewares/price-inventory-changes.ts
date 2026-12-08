@@ -43,8 +43,8 @@ export function registerMiddleware({ strapi }: { strapi: any }) {
             // Recreate local vars for clarity
             const dataKeys = Object.keys(ctx.contextData || {});
             // allow reassignment after we fetch canonical order
-            let prevStatus = ctx.contextPrevious?.Status;
-            let newStatus = result.Status || ctx.contextData?.Status;
+            let prevStatus = ctx.contextPrevious?.order_status;
+            let newStatus = result.order_status || ctx.contextData?.order_status;
 
             console.log('[order.middleware][async]:processing', {
               documentId: ctx.documentId,
@@ -56,7 +56,7 @@ export function registerMiddleware({ strapi }: { strapi: any }) {
 
             // Ensure Details present (try to populate if missing)
             let orderWithDetails = null;
-            let details: any[] = Array.isArray(result.Details) ? result.Details : [];
+            let details: any[] = Array.isArray(result.details) ? result.details : [];
             try {
               orderWithDetails = await strapi.documents('api::order.order').findOne({
                 documentId: ctx.documentId,
@@ -64,11 +64,11 @@ export function registerMiddleware({ strapi }: { strapi: any }) {
               });
 
               if (orderWithDetails) {
-                details = Array.isArray(orderWithDetails.Details) ? orderWithDetails.Details : details;
+                details = Array.isArray(orderWithDetails.details) ? orderWithDetails.details : details;
                 // prefer the canonical previous status from the fetched order when available
-                prevStatus = orderWithDetails?.Status ?? prevStatus;
+                prevStatus = orderWithDetails?.order_status ?? prevStatus;
                 // recompute newStatus from the canonical order when available
-                newStatus = orderWithDetails?.Status ?? newStatus;
+                newStatus = orderWithDetails?.order_status ?? newStatus;
               }
 
               console.log('[order.middleware][async]:details', { orderId: ctx.documentId, count: details.length });
