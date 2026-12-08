@@ -164,13 +164,13 @@ export async function handleCheckoutSessionCompleted(
   }) : null;
 
   if (!order) {
-    console.log('[WEBHOOK_HANDLER] Creating new order from session');
+    console.log('[stripe-webhook-handler]:creating:order');
     const orderData = buildOrderData(session, sessionData, actualStripeFees, 'paid');
     order = await strapi.service('api::order.order').create(orderData);
   } else {
-    console.log('[WEBHOOK_HANDLER] Updating existing order');
+    console.log('[stripe-webhook-handler]:updating:order');
 
-    const prevAttempts = Array.isArray(order.Payment_attempts) ? order.Payment_attempts : [];
+    const prevAttempts = Array.isArray(order.payment_attempts) ? order.payment_attempts : [];
     const newAttempt = {
       timestampt: new Date(),
       buyer_email: sessionData.buyerEmail,
@@ -179,29 +179,36 @@ export async function handleCheckoutSessionCompleted(
       session_id: session.id,
     };
 
-    order = await strapi.service('api::order.order').update(order.documentId, {
-      populate: ['shipping_address', 'store', 'details'],
-      data: {
-        payment_attempt_status: 'paid',
-        payment_attempts: [...prevAttempts, newAttempt],
-        shipping_address: {
-          name: sessionData.shipping?.name || session.customer_details?.name || order?.shipping_address?.name,
-          email: sessionData.buyerEmail || order?.shipping_address?.email,
-          street: sessionData.shipping?.address?.line1 || sessionData.shipping?.line1,
-          street_2: sessionData.shipping?.address?.line2 || sessionData.shipping?.line2,
-          city: sessionData.shipping?.address?.city || sessionData.shipping?.city,
-          state: sessionData.shipping?.address?.state || sessionData.shipping?.state,
-          zipcode: sessionData.shipping?.address?.postal_code || sessionData.shipping?.postal_code,
-          country: sessionData.shipping?.address?.country || sessionData.shipping?.country,
-        },
-        extra: {
-          ...(order.extra as Record<string, any>),
-          stripe_session_id: session.id,
-          stripe_payment_intent: sessionData.paymentIntent,
-          stripe_actual_fees: actualStripeFees,
-        },
-      }
-    });
+    console.log(`updating:order:${order.documentId}`);
+
+    try {
+      order = await strapi.service('api::order.order').update(order.documentId, {
+        populate: ['shipping_address', 'store', 'details'],
+        data: {
+          order_status: 'paid',
+          payment_attempts: [...prevAttempts, newAttempt],
+          shipping_address: {
+            name: sessionData.shipping?.name || session.customer_details?.name || order?.shipping_address?.name,
+            email: sessionData.buyerEmail || order?.shipping_address?.email,
+            street: sessionData.shipping?.address?.line1 || sessionData.shipping?.line1,
+            street_2: sessionData.shipping?.address?.line2 || sessionData.shipping?.line2,
+            city: sessionData.shipping?.address?.city || sessionData.shipping?.city,
+            state: sessionData.shipping?.address?.state || sessionData.shipping?.state,
+            zipcode: sessionData.shipping?.address?.postal_code || sessionData.shipping?.postal_code,
+            country: sessionData.shipping?.address?.country || sessionData.shipping?.country,
+          },
+          extra: {
+            ...(order.extra as Record<string, any>),
+            stripe_session_id: session.id,
+            stripe_payment_intent: sessionData.paymentIntent,
+            stripe_actual_fees: actualStripeFees,
+          },
+        }
+      });
+      console.log(`updated:order:${order.documentId}:status:${order?.order_status}`);
+    } catch (e) {
+      console.error(`error:update:order${e}`);
+    }
   }
 
   // Schedule deferred fee retrieval if needed

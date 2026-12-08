@@ -1,6 +1,6 @@
 # Features
 
-## Q4 2026
+## 2026
 - [ ] tienda: changing slug affects links and emails, what do? (warn? backfill? redirect)
 - [ ] config: clean up general config objects, urls, colors
 - [ ] AI: open router decides which action is needed { key: action, } for api to proceed
@@ -20,10 +20,16 @@
 - [ ] api: prodigy webhooks
 - [ ] api: prodigy create order via API
 
-- [ ] new product attribute for digital download, or furhter info
+- [ ] api: product extensions for download, or custom actions
 - [ ] api: endpoint to view order details, product downloads
 - [ ] api: endpoint to inbox store, in order details screen
 - [ ] api: endpoint to view inbox, in order details screen
+- [ ] api: webhook fails to update order as paid
+- [ ] api: line items, price, product missing when creating order
+- [ ] api: email order receipt missing session_id?=
+
+### v.0.9.30
+- [x] api: fix email order receipt
 
 ### v0.9.28
 
