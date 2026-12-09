@@ -1,13 +1,165 @@
 /**
  * order controller
  */
-import { factories } from '@strapi/strapi'
+import crypto from 'node:crypto';
+import { factories } from '@strapi/strapi';
+
+const ALLOWED_ORDER_STATUSES = new Set([
+  'open',
+  'pending',
+  'paid',
+  'complete',
+  'refunded',
+  'shipped',
+  'invalid',
+  'suspicious',
+  'refuted',
+]);
+
+const ALLOWED_BILLING_TYPES = new Set(['one_time', 'recurring']);
+const ALLOWED_BILLING_INTERVALS = new Set(['day', 'week', 'month', 'year']);
+
+function normalizeStoreRelation(rawStore: unknown): string | number | undefined {
+  if (typeof rawStore === 'string' || typeof rawStore === 'number') {
+    const normalized = typeof rawStore === 'string' ? rawStore.trim() : rawStore;
+    return normalized === '' ? undefined : normalized;
+  }
+
+  if (rawStore && typeof rawStore === 'object') {
+    const candidate = rawStore as {
+      documentId?: unknown;
+      id?: unknown;
+      connect?:
+      | Array<{ documentId?: unknown; id?: unknown }>
+      | { documentId?: unknown; id?: unknown };
+    };
+
+    if (typeof candidate.documentId === 'string' && candidate.documentId.trim()) {
+      return candidate.documentId.trim();
+    }
+    if (
+      typeof candidate.id === 'number' ||
+      (typeof candidate.id === 'string' && candidate.id.trim())
+    ) {
+      return candidate.id;
+    }
+
+    const firstConnect = Array.isArray(candidate.connect)
+      ? candidate.connect[0]
+      : candidate.connect;
+
+    if (firstConnect) {
+      if (typeof firstConnect.documentId === 'string' && firstConnect.documentId.trim()) {
+        return firstConnect.documentId.trim();
+      }
+      if (
+        typeof firstConnect.id === 'number' ||
+        (typeof firstConnect.id === 'string' && firstConnect.id.trim())
+      ) {
+        return firstConnect.id;
+      }
+    }
+  }
+
+  return undefined;
+}
+
+function buildSchemaOrderPayload(
+  source: Record<string, any>,
+  options: { isCreate?: boolean; storeDocumentId?: string; uuid?: string } = {}
+): Record<string, unknown> {
+  const payload: Record<string, unknown> = {};
+
+  if (options.storeDocumentId) {
+    payload.store = options.storeDocumentId;
+  }
+
+  if (options.isCreate) {
+    payload.uuid = options.uuid || crypto.randomUUID();
+  }
+
+  if (source.amount !== undefined) {
+    payload.amount = source.amount;
+  }
+
+  if (source.currency !== undefined) {
+    payload.currency = source.currency;
+  }
+
+  if (source.order_status !== undefined) {
+    if (typeof source.order_status === 'string' && ALLOWED_ORDER_STATUSES.has(source.order_status)) {
+      payload.order_status = source.order_status;
+    }
+  } else if (options.isCreate) {
+    payload.order_status = 'open';
+  }
+
+  if (source.stripe_payment_id !== undefined) {
+    payload.stripe_payment_id = source.stripe_payment_id;
+  }
+
+  if (source.shipping_address !== undefined) {
+    payload.shipping_address = source.shipping_address;
+  }
+
+  if (source.billing_type !== undefined) {
+    if (typeof source.billing_type === 'string' && ALLOWED_BILLING_TYPES.has(source.billing_type)) {
+      payload.billing_type = source.billing_type;
+    }
+  } else if (options.isCreate) {
+    payload.billing_type = 'one_time';
+  }
+
+  if (source.billing_interval !== undefined) {
+    if (
+      source.billing_interval === null ||
+      (typeof source.billing_interval === 'string' &&
+        ALLOWED_BILLING_INTERVALS.has(source.billing_interval))
+    ) {
+      payload.billing_interval = source.billing_interval;
+    }
+  }
+
+  if (source.billing_interval_count !== undefined) {
+    payload.billing_interval_count = source.billing_interval_count;
+  } else if (options.isCreate) {
+    payload.billing_interval_count = 0;
+  }
+
+  if (source.details !== undefined) {
+    payload.details = source.details;
+  }
+
+  if (source.buyer !== undefined) {
+    payload.buyer = source.buyer;
+  }
+
+  if (source.payment_attempts !== undefined) {
+    payload.payment_attempts = source.payment_attempts;
+  }
+
+  if (source.extra !== undefined) {
+    payload.extra = source.extra;
+  } else if (options.isCreate) {
+    payload.extra = {};
+  }
+
+  return payload;
+}
+
+function stripExtensions<T extends Record<string, unknown>>(
+  record: T | null | undefined
+): Omit<T, 'extensions'> | null {
+  if (!record) return null;
+  const { extensions: _extensions, ...rest } = record;
+  return rest;
+}
 
 export default factories.createCoreController('api::order.order', ({ strapi }) => ({
   /**
    * Override find to exclude extensions from client responses
    */
-  async find(ctx) {
+  async find(ctx: any) {
     const { data, meta } = await super.find(ctx);
     const sanitized = Array.isArray(data) ? data.map(item => {
       const { extensions, ...rest } = item;
@@ -19,7 +171,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
   /**
    * Override findOne to exclude extensions from client responses
    */
-  async findOne(ctx) {
+  async findOne(ctx: any) {
     const { data, meta } = await super.findOne(ctx);
     if (data) {
       const { extensions, ...rest } = data;
@@ -28,13 +180,154 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
     return { data, meta };
   },
 
-  async customerOrders(ctx) {
+  /**
+   * POST /api/orders
+   * Create a guest cart order. Requires `data.store_id` (or `data.store`) and
+   * populates schema defaults (`order_status: 'open'`, `billing_type: 'one_time'`,
+   * `billing_interval_count: 0`, `extra: {}`, and generated `uuid`).
+   */
+  async createGuestOrder(ctx: { request: { body: any; }; badRequest: (arg0: string) => any; status: number; }) {
+    await this.validateQuery(ctx);
+    const sanitizedQuery = await this.sanitizeQuery(ctx);
+
+    await this.validateInput(ctx.request.body, ctx);
+    const sanitizedInput = await this.sanitizeInput(ctx.request.body, ctx);
+
+    const rawBody = (ctx.request.body ?? {}) as Record<string, any>;
+    const rawData = (sanitizedInput?.data ?? {}) as Record<string, any>;
+    const bodyData = (rawBody?.data ?? {}) as Record<string, any>;
+
+    const storeRef = normalizeStoreRelation(
+      bodyData.store_id ?? rawBody.store_id ?? rawData.store
+    );
+
+    if (!storeRef) {
+      return ctx.badRequest('Missing required store_id in request body');
+    }
+
+    const matchedStores = await strapi.documents('api::store.store').findMany({
+      filters:
+        typeof storeRef === 'string'
+          ? { documentId: { $eq: storeRef } }
+          : { id: { $eq: storeRef } },
+      limit: 1,
+    });
+
+    const targetStore = matchedStores[0];
+    if (!targetStore) {
+      return ctx.badRequest('Invalid store_id: referenced store does not exist');
+    }
+
+    const orderPayload = buildSchemaOrderPayload(rawData, {
+      isCreate: true,
+      storeDocumentId: targetStore.documentId,
+      uuid: typeof rawData.uuid === 'string' && rawData.uuid.trim() ? rawData.uuid.trim() : undefined,
+    });
+
+    const created = await strapi.documents('api::order.order').create({
+      ...sanitizedQuery,
+      data: orderPayload,
+    });
+
+    const sanitizedOutput = (await this.sanitizeOutput(created, ctx)) as Record<
+      string,
+      unknown
+    >;
+
+    ctx.status = 201;
+    return this.transformResponse(stripExtensions(sanitizedOutput));
+  },
+
+  /**
+   * GET /api/orders/:uuid
+   * Find a single order by its `uuid` attribute.
+   */
+  async findByUuid(ctx: { params: { uuid: string; }; badRequest: (arg0: string) => any; notFound: (arg0: string) => any; }) {
+    const uuid = ctx.params?.uuid?.trim();
+
+    if (!uuid) {
+      return ctx.badRequest('Missing order uuid');
+    }
+
+    await this.validateQuery(ctx);
+    const sanitizedQuery = await this.sanitizeQuery(ctx);
+
+    const matches = await strapi.documents('api::order.order').findMany({
+      ...sanitizedQuery,
+      filters: {
+        uuid: { $eq: uuid },
+      },
+      limit: 1,
+    });
+
+    const order = matches[0];
+    if (!order) {
+      return ctx.notFound('Order not found');
+    }
+
+    const sanitizedOutput = (await this.sanitizeOutput(order, ctx)) as Record<
+      string,
+      unknown
+    >;
+
+    return this.transformResponse(stripExtensions(sanitizedOutput));
+  },
+
+  /**
+   * PUT /api/orders/:uuid
+   * Update an existing order matched by `:uuid`. Never overwrites `uuid` or `store`.
+   */
+  async updateByUuid(ctx: { params: { uuid: string; }; badRequest: (arg0: string) => any; notFound: (arg0: string) => any; request: { body: any; }; }) {
+    const uuid = ctx.params?.uuid?.trim();
+
+    if (!uuid) {
+      return ctx.badRequest('Missing order uuid');
+    }
+
+    const matches = await strapi.documents('api::order.order').findMany({
+      filters: {
+        uuid: { $eq: uuid },
+      },
+      fields: ['documentId', 'uuid'],
+      limit: 1,
+    });
+
+    const existingOrder = matches[0];
+    if (!existingOrder) {
+      return ctx.notFound('Order not found');
+    }
+
+    await this.validateQuery(ctx);
+    const sanitizedQuery = await this.sanitizeQuery(ctx);
+
+    await this.validateInput(ctx.request.body, ctx);
+    const sanitizedInput = await this.sanitizeInput(ctx.request.body, ctx);
+
+    const rawData = (sanitizedInput?.data ?? {}) as Record<string, any>;
+    const updatePayload = buildSchemaOrderPayload(rawData, { isCreate: false });
+
+    const updated = await strapi.documents('api::order.order').update({
+      documentId: existingOrder.documentId,
+      ...sanitizedQuery,
+      data: updatePayload,
+    });
+
+    const sanitizedOutput = (await this.sanitizeOutput(updated, ctx)) as Record<
+      string,
+      unknown
+    >;
+
+    return this.transformResponse(stripExtensions(sanitizedOutput));
+  },
+
+  // ** For logged in users buyer dashboard ** //
+  async customerOrders(ctx: { state: { user: any; }; unauthorized: (arg0: string) => any; }) {
     const user = ctx.state.user;
 
-    console.log({ user })
+    console.log({ user: user?.email?.lenght ?? 0 });
 
     if (!user || !user.email) {
-      return ctx.unauthorized('Missing or invalid token');
+      return ctx.unauthorized('xxx');
     }
 
     const orders = await strapi.documents('api::order.order').findMany({
@@ -49,5 +342,5 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
     });
 
     return orders;
-  }
+  },
 }));

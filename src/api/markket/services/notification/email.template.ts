@@ -17,6 +17,24 @@ export type Store = {
   }
 };
 
+export interface OrderExtensionEntry {
+  key?: string;
+  config?: {
+    source?: string;
+    slug?: string;
+    slot?: string | null;
+    is_active?: boolean;
+    items?: unknown;
+    meta?: Record<string, any>;
+    media?: Array<{
+      url?: string | null;
+      name?: string | null;
+      alternativeText?: string | null;
+      mime?: string | null;
+    }>;
+  };
+}
+
 type EmailLayout = {
   content: string;
   title: string;
@@ -381,20 +399,88 @@ export const emailLayout = ({ content, title, store, label }: EmailLayout) => {
   `.replace(/\n\s+/g, '\n').replace(/^\n|\n$/g, '');
 };
 
-/**
- * Order Notification Email Template
- *
- * @param order Stripe order information, contained in the body
- * @returns
- */
-export const OrderNotificationHTml = (order: any) => {
+function humanizeSlug(slug?: string): string {
+  if (!slug) return 'Included with your order';
+  const normalized = slug.replace(/^widget:[^:]+:/, '').trim();
+  if (normalized === 'download_pdf') return 'Download PDF';
+  return normalized
+    .replace(/[-_]+/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function renderExtensionBlocks(order: any, theme: any): string {
+  const extensions: OrderExtensionEntry[] = Array.isArray(order?.extensions)
+    ? order.extensions
+    : [];
+
+  const widgetExtensions = extensions.filter(
+    (ext) =>
+      ext?.config?.is_active !== false &&
+      (ext?.config?.source === 'product.widget' || ext?.key?.startsWith('widget:'))
+  );
+
+  if (widgetExtensions.length === 0) {
+    return '';
+  }
+
+  return widgetExtensions
+    .map((ext) => {
+      const cfg = ext.config ?? {};
+      const meta = cfg.meta && typeof cfg.meta === 'object' ? cfg.meta : {};
+      const heading =
+        meta.title || meta.heading || meta.label || humanizeSlug(cfg.slug);
+      const subtitle = meta.description || meta.subtitle || '';
+
+      const rawItems = Array.isArray(cfg.items)
+        ? cfg.items
+        : cfg.items && typeof cfg.items === 'object'
+          ? Object.values(cfg.items)
+          : [];
+
+      const actionLinks = rawItems
+        .filter((item): item is Record<string, any> => Boolean(item && typeof item === 'object'))
+        .map((item) => {
+          const url = item.url || item.href || item.link;
+          const label = item.label || item.title || item.name || 'Open link';
+          const note = item.description || item.subtitle || '';
+          if (!url || typeof url !== 'string') return '';
+          return `
+            <div style="margin:0 0 10px 0;">
+              ${renderButton(escapeHtml(String(label)), url, theme)}
+              ${note ? `<p style="margin:4px 0 0 0;font-size:12px;color:${theme.mutedTextColor};">${escapeHtml(String(note))}</p>` : ''}
+            </div>
+          `;
+        })
+        .filter(Boolean)
+        .join('');
+
+      if (!actionLinks && !subtitle) {
+        return '';
+      }
+
+      const bodyHtml = `
+        ${subtitle ? `<p style="margin:0 0 12px 0;font-size:14px;line-height:1.5;">${escapeHtml(String(subtitle))}</p>` : ''}
+        ${actionLinks}
+      `;
+
+      return renderInfoPanel(escapeHtml(String(heading)), bodyHtml, theme);
+    })
+    .filter(Boolean)
+    .join('');
+};
+
+export const OrderNotificationHtml = (order: any) => {
   const theme = resolveTheme();
-  const receiptUrl = `https://markket.place/receipt?session_id=${order?.data?.object?.id || ''}`;
+  const orderUuid = order?.uuid || '';
+  const displayOrderId = orderUuid || order?.documentId || order?.stripe_payment_id || 'Pending';
+  const receiptUrl = `https://markket.place/receipt?order_id=${encodeURIComponent(orderUuid)}`;
+  const extensionsHtml = renderExtensionBlocks(order, theme);
   const content = `
     <p style="margin:0 0 6px 0;font-size:20px;line-height:1.3;">🎁 Order received!</p>
     <p style="margin:0 0 14px 0;">Thank you for your purchase. Your receipt is ready and the seller has already been notified.</p>
     ${renderInfoPanel('Order details', `
-      <p style="margin:0 0 8px 0;"><strong>Order ID:</strong> ${escapeHtml(order?.data?.object?.id || 'Pending')}</p>
+      <p style="margin:0 0 8px 0;"><strong>Order ID:</strong> ${escapeHtml(String(displayOrderId))}</p>
+      ${order?.amount != null ? `<p style="margin:0 0 8px 0;"><strong>Total:</strong> ${escapeHtml(String(order.amount))} ${escapeHtml(String(order?.currency || 'USD'))}</p>` : ''}
       <p style="margin:0;">If any follow-up is needed, the seller will reach out directly.</p>
     `, theme)}
     ${renderButton('View receipt', receiptUrl, theme)}
@@ -402,7 +488,6 @@ export const OrderNotificationHTml = (order: any) => {
   `;
 
   const title = 'Markkët: Order Confirmation';
-
   return emailLayout({ content, title });
 };
 
@@ -555,6 +640,7 @@ export const EventReminderEmailHtml = ({ event, store, rsvp }: { event: any; sto
 export const OrderStoreNotificationEmailHTML = (order: {
   documentId: string,
   amount: number,
+  uuid: string,
   currency: string,
   buyer?: { email: string },
   stripe_payment_id?: string,
@@ -591,9 +677,8 @@ export const OrderStoreNotificationEmailHTML = (order: {
   };
 
   const customer_email = order?.buyer?.email || order?.shipping_address?.email;
-  const sessionId = order?.extra?.stripe_session_id;
-  const receiptUrl = `https://markket.place/store/${store?.slug}/receipt?session_id=${sessionId || ''}`;
-  const dashboardUrl = `https://markket.place/tienda/${store.slug}/crm?order_id=${order?.documentId}#crm-orders`;
+  const receiptUrl = `https://markket.place/store/${store?.slug}/receipt?order=${order?.uuid || ''}`;
+  const dashboardUrl = `https://markket.place/tienda/${store.slug}/crm?order_id=${order?.uuid}#crm-orders`;
 
   const content = `
     <p style="margin:0 0 14px 0;">A new order just landed in <strong>${escapeHtml(store?.title || 'markket')}</strong>.</p>
@@ -618,7 +703,7 @@ export const OrderStoreNotificationEmailHTML = (order: {
     `, theme)}
     ${renderButton('View receipt', receiptUrl, theme)}
     ${renderButton('Open dashboard', dashboardUrl, theme, 'secondary')}
-    <p style="margin:14px 0 0 0;font-size:13px;line-height:1.7;color:${theme.mutedTextColor};">Session ID: ${escapeHtml(order?.extra?.stripe_session_id || 'N/A')}</p>
+    <p style="margin:14px 0 0 0;font-size:13px;line-height:1.7;color:${theme.mutedTextColor};">Order ID: ${escapeHtml(order?.uuid || 'N/A')}</p>
   `;
 
   const title = 'Markkët: Order notification';

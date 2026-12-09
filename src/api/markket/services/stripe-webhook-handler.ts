@@ -20,11 +20,148 @@ interface CheckoutSessionData {
   sessionId: string;
 }
 
+interface TranslatedExtensionEntry {
+  key: string;
+  config: Record<string, unknown>;
+}
+
 interface OrderData {
   documentId: string;
   Amount: number;
   STRIPE_PAYMENT_ID: string;
   extra: Record<string, any>;
+}
+
+function simplifyWidgetMedia(media: unknown): Array<Record<string, unknown>> {
+  const list = Array.isArray(media) ? media : media ? [media] : [];
+  return list
+    .filter((m): m is Record<string, any> => Boolean(m && typeof m === 'object'))
+    .map((m) => ({
+      id: m.id ?? null,
+      documentId: m.documentId ?? null,
+      url: m.url ?? null,
+      mime: m.mime ?? null,
+      alternativeText: m.alternativeText ?? null,
+      name: m.name ?? null,
+    }));
+}
+
+/**
+ * Collects and deduplicates translated widget extensions across all products
+ * in an order's line items/details, preserving any existing `order.extensions`.
+ */
+async function buildOrderWidgetExtensions(
+  strapi: any,
+  orderDetails: Array<Record<string, any>>,
+  existingExtensions: unknown = []
+): Promise<TranslatedExtensionEntry[]> {
+  const baseExtensions: TranslatedExtensionEntry[] = Array.isArray(existingExtensions)
+    ? existingExtensions.map((ext: any) => ({
+      key: ext.key,
+      config: ext.config ?? {},
+    }))
+    : [];
+
+  const seenProductKeys = new Set<string>();
+  const widgetExtensions: TranslatedExtensionEntry[] = [];
+
+  for (const item of orderDetails) {
+    let productObj =
+      item?.product && typeof item.product === 'object' ? item.product : null;
+
+    const productIdOrDocId =
+      productObj?.documentId ??
+      productObj?.id ??
+      (typeof item?.product === 'string' || typeof item?.product === 'number'
+        ? item.product
+        : typeof item?.price?.product === 'string' || typeof item?.price?.product === 'number'
+          ? item.price.product
+          : null);
+
+    if (!productObj && productIdOrDocId !== null) {
+      const matches = await strapi.documents('api::product.product').findMany({
+        filters:
+          typeof productIdOrDocId === 'string'
+            ? { documentId: { $eq: productIdOrDocId } }
+            : { id: { $eq: productIdOrDocId } },
+        populate: {
+          widgets: {
+            populate: ['media'],
+          },
+        },
+        limit: 1,
+      });
+      productObj = matches[0] ?? null;
+    } else if (productObj && !Array.isArray(productObj.widgets) && productObj.documentId) {
+      const fullProduct = await strapi.documents('api::product.product').findOne({
+        documentId: productObj.documentId,
+        populate: {
+          widgets: {
+            populate: ['media'],
+          },
+        },
+      });
+      if (fullProduct) {
+        productObj = fullProduct;
+      }
+    }
+
+    if (!productObj) continue;
+
+    const dedupeKey = String(productObj.documentId ?? productObj.id ?? '');
+    if (dedupeKey && seenProductKeys.has(dedupeKey)) continue;
+    if (dedupeKey) seenProductKeys.add(dedupeKey);
+
+    widgetExtensions.push(...translateProductWidgetsToExtensions(productObj));
+  }
+
+  // Merge without duplicating identical `key` entries
+  const mergedByKey = new Map<string, TranslatedExtensionEntry>();
+  for (const entry of baseExtensions) {
+    if (entry?.key) mergedByKey.set(entry.key, entry);
+  }
+  for (const entry of widgetExtensions) {
+    if (entry?.key) mergedByKey.set(entry.key, entry);
+  }
+
+  return Array.from(mergedByKey.values());
+}
+
+/**
+ * Translates active widgets from a product into `common.extensions_config` entries
+ * (`{ key, config }`) for `order.extensions`.
+ */
+function translateProductWidgetsToExtensions(
+  product: Record<string, any> | null | undefined
+): TranslatedExtensionEntry[] {
+  if (!product || typeof product !== 'object') {
+    return [];
+  }
+
+  const widgets = Array.isArray(product.widgets) ? product.widgets : [];
+  const productRef = product.documentId ?? product.id ?? 'unknown';
+
+  return widgets
+    .filter((w: Record<string, any>) => w && w.is_active !== false)
+    .map((w: Record<string, any>, idx: number) => {
+      const slug = typeof w.slug === 'string' && w.slug.trim() ? w.slug.trim() : `widget_${idx}`;
+      return {
+        key: `widget:${productRef}:${slug}`,
+        config: {
+          source: 'product.widget',
+          widgetId: w.id ?? null,
+          widgetDocumentId: w.documentId ?? null,
+          productId: product.id ?? null,
+          productDocumentId: product.documentId ?? null,
+          slug,
+          slot: w.slot ?? null,
+          is_active: w.is_active ?? true,
+          items: w.items ?? null,
+          meta: w.meta ?? {},
+          media: simplifyWidgetMedia(w.media),
+        },
+      };
+    });
 }
 
 /**
@@ -182,8 +319,19 @@ export async function handleCheckoutSessionCompleted(
     console.log(`updating:order:${order.documentId}`);
 
     try {
+      const orderDetailsForWidgets = Array.isArray(order.details) && order.details.length > 0
+        ? order.details
+        : (session.line_items?.data ?? []);
+
+      const extensions = await buildOrderWidgetExtensions(
+        strapi,
+        orderDetailsForWidgets,
+        order.extensions
+      );
+
       order = await strapi.service('api::order.order').update(order.documentId, {
-        populate: ['shipping_address', 'store', 'details'],
+        populate: ['shipping_address', 'store', 'details', 'extensions'],
+        extensions,
         data: {
           order_status: 'paid',
           payment_attempts: [...prevAttempts, newAttempt],
@@ -232,7 +380,6 @@ export async function handleCheckoutSessionCompleted(
     }
 
     if (emails.size > 0) {
-      // ✅ FIXED: Cast Set to string array
       await notifyStoreOfPurchase({
         strapi,
         order,
@@ -242,7 +389,6 @@ export async function handleCheckoutSessionCompleted(
     }
   }
 
-  // Send order notification to buyer
   await sendOrderNotification({ strapi, order, store: order.store });
 
   return order;

@@ -13,7 +13,7 @@ const coreController = factories.createCoreController('api::product.product', ({
   async find(ctx) {
     const { data, meta } = await super.find(ctx);
     const sanitized = Array.isArray(data) ? data.map(item => {
-      const { extensions, ...rest } = item;
+      const { extensions, widgets, ...rest } = item;
       return rest;
     }) : data;
     return { data: sanitized, meta };
