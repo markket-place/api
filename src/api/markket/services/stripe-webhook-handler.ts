@@ -4,7 +4,7 @@
  * Processes Stripe webhook events with clear separation of concerns
  * Makes webhook handler more testable and maintainable
  *
- * @module services/stripe-webhook-handler
+ * @module api/markket/services/stripe-webhook-handler
  */
 
 import { deferredFeeRetrieval } from './stripe-fees-retriever';
@@ -27,9 +27,15 @@ interface TranslatedExtensionEntry {
 
 interface OrderData {
   documentId: string;
-  Amount: number;
-  STRIPE_PAYMENT_ID: string;
+  amount?: number;
+  Amount?: number;
+  stripe_payment_id?: string;
+  STRIPE_PAYMENT_ID?: string;
   extra: Record<string, any>;
+}
+
+function getStrapiInstance(providedStrapi?: any): any {
+  return providedStrapi || (globalThis as any).strapi;
 }
 
 function simplifyWidgetMedia(media: unknown): Array<Record<string, unknown>> {
@@ -74,7 +80,8 @@ async function buildOrderWidgetExtensions(
       productObj?.id ??
       (typeof item?.product === 'string' || typeof item?.product === 'number'
         ? item.product
-        : typeof item?.price?.product === 'string' || typeof item?.price?.product === 'number'
+        : typeof item?.price?.product === 'string' ||
+          typeof item?.price?.product === 'number'
           ? item.price.product
           : null);
 
@@ -92,7 +99,11 @@ async function buildOrderWidgetExtensions(
         limit: 1,
       });
       productObj = matches[0] ?? null;
-    } else if (productObj && !Array.isArray(productObj.widgets) && productObj.documentId) {
+    } else if (
+      productObj &&
+      !Array.isArray(productObj.widgets) &&
+      productObj.documentId
+    ) {
       const fullProduct = await strapi.documents('api::product.product').findOne({
         documentId: productObj.documentId,
         populate: {
@@ -144,7 +155,8 @@ function translateProductWidgetsToExtensions(
   return widgets
     .filter((w: Record<string, any>) => w && w.is_active !== false)
     .map((w: Record<string, any>, idx: number) => {
-      const slug = typeof w.slug === 'string' && w.slug.trim() ? w.slug.trim() : `widget_${idx}`;
+      const slug =
+        typeof w.slug === 'string' && w.slug.trim() ? w.slug.trim() : `widget_${idx}`;
       return {
         key: `widget:${productRef}:${slug}`,
         config: {
@@ -172,7 +184,9 @@ function translateProductWidgetsToExtensions(
  * @param {CheckoutSessionData} session - Session data
  * @returns {Promise<Record<string, any> | null>} Fee object or null
  */
-async function retrieveActualFees(session: CheckoutSessionData): Promise<Record<string, any> | null> {
+async function retrieveActualFees(
+  session: CheckoutSessionData
+): Promise<Record<string, any> | null> {
   if (!session.paymentIntent) {
     return null;
   }
@@ -195,7 +209,7 @@ async function retrieveActualFees(session: CheckoutSessionData): Promise<Record<
         net_usd: (txn.net / 100).toFixed(2),
       };
     }
-  } catch (error) {
+  } catch (error: any) {
     console.error('[WEBHOOK_HANDLER] Fee retrieval failed:', error?.message);
   }
 
@@ -215,41 +229,67 @@ function buildOrderData(
   session: any,
   sessionData: CheckoutSessionData,
   actualStripeFees: Record<string, any> | null,
-  status: string,
+  status: string
 ): any {
+  const shippingSrc =
+    sessionData.shipping?.address ||
+    sessionData.shipping ||
+    session.customer_details?.address;
+
+  const currencyUpper = session.currency?.toUpperCase() || 'USD';
+  const totalAmount = session.amount_total ? session.amount_total / 100 : 0;
+
   return {
     data: {
+      uuid: session.metadata?.orderUuid || undefined,
       stripe_payment_id: session.id,
-      amount: session.amount_total ? session.amount_total / 100 : 0,
-      currency: session.currency?.toUpperCase() || 'USD',
+      amount: totalAmount,
+      currency: currencyUpper,
       order_status: status || 'paid',
-      store: session.metadata?.store_id || null,
-      shipping_ddress: {
+      store: session.metadata?.storeId || session.metadata?.store_id || null,
+      shipping_address: {
         name: sessionData.shipping?.name || session.customer_details?.name,
         email: sessionData.buyerEmail,
-        street: sessionData.shipping?.address?.line1 || sessionData.shipping?.line1,
-        street_2: sessionData.shipping?.address?.line2 || sessionData.shipping?.line2,
-        city: sessionData.shipping?.address?.city || sessionData.shipping?.city,
-        state: sessionData.shipping?.address?.state || sessionData.shipping?.state,
-        zipcode: sessionData.shipping?.address?.postal_code || sessionData.shipping?.postal_code,
-        country: sessionData.shipping?.address?.country || sessionData.shipping?.country,
+        street: shippingSrc?.line1,
+        street_2: shippingSrc?.line2,
+        city: shippingSrc?.city,
+        state: shippingSrc?.state,
+        zipcode: shippingSrc?.postal_code,
+        country: shippingSrc?.country,
       },
-      payment_attempts: [{
-        timestampt: new Date(),
-        buyer_email: sessionData.buyerEmail,
-        payment_attempt_status: 'Succeeded',
-        reason: '',
-        session_id: session.id,
-        amount: session.amount_total ? session.amount_total / 100 : 0,
-        currency: session.currency?.toUpperCase() || 'USD'
-      }],
-      details: session.line_items?.data?.map((item: any) => ({
-        price: (item.amount_total || 0) / 100,
-        product: item.price?.product || null,
-        quantity: item.quantity || 1,
-        name: item.description || item.price?.product?.name || '',
-        metadata: item.price?.metadata || {}
-      })) || [],
+      payment_attempts: [
+        {
+          timestamp: new Date(),
+          buyer_email: sessionData.buyerEmail,
+          payment_attempt_status: 'Succeeded',
+          reason: '',
+          session_id: session.id,
+          amount: totalAmount,
+          currency: currencyUpper,
+        },
+      ],
+      details:
+        session.line_items?.data?.map((item: any) => {
+          const quantity = item.quantity || 1;
+          const lineTotal = (item.amount_total || 0) / 100;
+          const unitPrice = quantity > 0 ? lineTotal / quantity : lineTotal;
+          const stripePriceId =
+            typeof item.price?.id === 'string' ? item.price.id : undefined;
+          const stripeProductId =
+            typeof item.price?.product === 'string'
+              ? item.price.product
+              : item.price?.product?.id;
+
+          return {
+            name: item.description || item.price?.product?.name || 'Order Item',
+            quantity,
+            unit_price: unitPrice,
+            total_price: lineTotal,
+            stripe_price_id: stripePriceId,
+            stripe_product_id: stripeProductId,
+            currency: currencyUpper,
+          };
+        }) || [],
       extra: {
         stripe_session_id: session.id,
         stripe_payment_link: sessionData.paymentLinkId,
@@ -260,11 +300,11 @@ function buildOrderData(
         stripe_mode: session.mode,
         created_from: 'webhook_fallback',
         created_at: new Date().toISOString(),
-        is_test: session.id.startsWith('cs_test_'),
+        is_test: session.id?.startsWith('cs_test_'),
         session_metadata: session.metadata || {},
         stripe_actual_fees: actualStripeFees,
-      }
-    }
+      },
+    },
   };
 }
 
@@ -276,16 +316,21 @@ function buildOrderData(
  * @async
  * @param {any} session - Stripe session from event
  * @param {boolean} isTest - Whether this is a test mode session
+ * @param {any} [providedStrapi] - Optional Strapi instance
  * @returns {Promise<OrderData>} Updated order data
  */
 export async function handleCheckoutSessionCompleted(
   session: any,
-  isTest: boolean
+  isTest: boolean,
+  providedStrapi?: any
 ): Promise<OrderData> {
+  const strapi = getStrapiInstance(providedStrapi);
+
   const sessionData: CheckoutSessionData = {
     paymentIntent: session.payment_intent,
     paymentLinkId: session.payment_link,
-    shipping: session.shipping_details || session.customer_details || session?.shipping,
+    shipping:
+      session.shipping_details || session.customer_details || session?.shipping,
     buyerEmail: session.customer_details?.email,
     isTest,
     sessionId: session.id,
@@ -294,11 +339,45 @@ export async function handleCheckoutSessionCompleted(
   // Attempt immediate fee retrieval
   const actualStripeFees = await retrieveActualFees(sessionData);
 
-  // Find existing order by payment link
-  let order = sessionData.paymentLinkId ? await strapi.db.query('api::order.order').findOne({
-    where: { stripe_payment_id: sessionData.paymentLinkId },
-    populate: ['store.users', 'store.settings', 'shipping_address', 'buyer', 'details', 'payment_attempts']
-  }) : null;
+  const metaOrderDocId = session.metadata?.orderDocumentId;
+  const metaOrderUuid = session.metadata?.orderUuid;
+  const lookupIds = [
+    session.id,
+    sessionData.paymentLinkId,
+    sessionData.paymentIntent,
+  ].filter(Boolean);
+
+  const populateFields = [
+    'store.users',
+    'store.settings',
+    'shipping_address',
+    'buyer',
+    'details',
+    'payment_attempts',
+  ];
+
+  // Find existing order via session metadata first, then stripe_payment_id
+  let order =
+    metaOrderDocId || metaOrderUuid
+      ? await strapi.db.query('api::order.order').findOne({
+        where: {
+          $or: [
+            ...(metaOrderDocId ? [{ documentId: metaOrderDocId }] : []),
+            ...(metaOrderUuid ? [{ uuid: metaOrderUuid }] : []),
+          ],
+        },
+        populate: populateFields,
+      })
+      : null;
+
+  if (!order && lookupIds.length > 0) {
+    order = await strapi.db.query('api::order.order').findOne({
+      where: {
+        stripe_payment_id: { $in: lookupIds },
+      },
+      populate: populateFields,
+    });
+  }
 
   if (!order) {
     console.log('[stripe-webhook-handler]:creating:order');
@@ -307,9 +386,11 @@ export async function handleCheckoutSessionCompleted(
   } else {
     console.log('[stripe-webhook-handler]:updating:order');
 
-    const prevAttempts = Array.isArray(order.payment_attempts) ? order.payment_attempts : [];
+    const prevAttempts = Array.isArray(order.payment_attempts)
+      ? order.payment_attempts
+      : [];
     const newAttempt = {
-      timestampt: new Date(),
+      timestamp: new Date(),
       buyer_email: sessionData.buyerEmail,
       payment_attempt_status: 'Succeeded',
       reason: '',
@@ -319,9 +400,10 @@ export async function handleCheckoutSessionCompleted(
     console.log(`updating:order:${order.documentId}`);
 
     try {
-      const orderDetailsForWidgets = Array.isArray(order.details) && order.details.length > 0
-        ? order.details
-        : (session.line_items?.data ?? []);
+      const orderDetailsForWidgets =
+        Array.isArray(order.details) && order.details.length > 0
+          ? order.details
+          : (session.line_items?.data ?? []);
 
       const extensions = await buildOrderWidgetExtensions(
         strapi,
@@ -329,21 +411,31 @@ export async function handleCheckoutSessionCompleted(
         order.extensions
       );
 
+      const shippingSrc =
+        sessionData.shipping?.address ||
+        sessionData.shipping ||
+        session.customer_details?.address;
+
       order = await strapi.service('api::order.order').update(order.documentId, {
         populate: ['shipping_address', 'store', 'details', 'extensions'],
-        extensions,
         data: {
           order_status: 'paid',
+          stripe_payment_id: order.stripe_payment_id || session.id,
           payment_attempts: [...prevAttempts, newAttempt],
+          ...(extensions !== undefined ? { extensions } : {}),
           shipping_address: {
-            name: sessionData.shipping?.name || session.customer_details?.name || order?.shipping_address?.name,
+            name:
+              sessionData.shipping?.name ||
+              session.customer_details?.name ||
+              order?.shipping_address?.name,
             email: sessionData.buyerEmail || order?.shipping_address?.email,
-            street: sessionData.shipping?.address?.line1 || sessionData.shipping?.line1,
-            street_2: sessionData.shipping?.address?.line2 || sessionData.shipping?.line2,
-            city: sessionData.shipping?.address?.city || sessionData.shipping?.city,
-            state: sessionData.shipping?.address?.state || sessionData.shipping?.state,
-            zipcode: sessionData.shipping?.address?.postal_code || sessionData.shipping?.postal_code,
-            country: sessionData.shipping?.address?.country || sessionData.shipping?.country,
+            street: shippingSrc?.line1 || order?.shipping_address?.street,
+            street_2: shippingSrc?.line2 || order?.shipping_address?.street_2,
+            city: shippingSrc?.city || order?.shipping_address?.city,
+            state: shippingSrc?.state || order?.shipping_address?.state,
+            zipcode:
+              shippingSrc?.postal_code || order?.shipping_address?.zipcode,
+            country: shippingSrc?.country || order?.shipping_address?.country,
           },
           extra: {
             ...(order.extra as Record<string, any>),
@@ -351,12 +443,18 @@ export async function handleCheckoutSessionCompleted(
             stripe_payment_intent: sessionData.paymentIntent,
             stripe_actual_fees: actualStripeFees,
           },
-        }
+        },
       });
-      console.log(`updated:order:${order.documentId}:status:${order?.order_status}`);
+      console.log(
+        `updated:order:${order.documentId}:status:${order?.order_status}`
+      );
     } catch (e) {
-      console.error(`error:update:order${e}`);
+      console.error(`error:update:order`, e);
     }
+  }
+
+  if (!order) {
+    return order;
   }
 
   // Schedule deferred fee retrieval if needed
@@ -372,8 +470,14 @@ export async function handleCheckoutSessionCompleted(
   // Notify store of purchase
   if (order?.store?.documentId) {
     const storeUsers = order?.store?.users || [];
-    const emails = new Set(storeUsers.filter((user: any) => user.confirmed).map((user: any) => user.email));
-    const storeSettingsEmail = order.store?.settings?.support_email || order.store?.settings?.reply_to_email;
+    const emails = new Set(
+      storeUsers
+        .filter((user: any) => user.confirmed)
+        .map((user: any) => user.email)
+    );
+    const storeSettingsEmail =
+      order.store?.settings?.support_email ||
+      order.store?.settings?.reply_to_email;
 
     if (storeSettingsEmail) {
       emails.add(storeSettingsEmail);
@@ -384,7 +488,7 @@ export async function handleCheckoutSessionCompleted(
         strapi,
         order,
         emails: Array.from(emails) as string[],
-        store: order.store as any
+        store: order.store as any,
       });
     }
   }

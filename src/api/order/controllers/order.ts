@@ -3,6 +3,7 @@
  */
 import crypto from 'node:crypto';
 import { factories } from '@strapi/strapi';
+import { resolveDetailsProductRelations } from '../services/order';
 
 const ALLOWED_ORDER_STATUSES = new Set([
   'open',
@@ -267,6 +268,8 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
     return this.transformResponse(stripExtensions(sanitizedOutput));
   },
 
+
+
   /**
    * PUT /api/orders/:uuid
    * Update an existing order matched by `:uuid`. Never overwrites `uuid` or `store`.
@@ -309,9 +312,18 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
       any
     >;
 
+    if (sanitizedData.details !== undefined) {
+      sanitizedData.details = await resolveDetailsProductRelations(
+        strapi,
+        sanitizedData.details,
+        rawData.details
+      );
+    }
+
     const updated = await strapi.documents('api::order.order').update({
       documentId: existingOrder.documentId,
       ...sanitizedQuery,
+      populate: ['store', 'details', 'details.product', 'shipping_address'],
       data: sanitizedData,
     });
 
