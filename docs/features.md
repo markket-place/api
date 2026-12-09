@@ -19,26 +19,26 @@
 - [ ] tienda: notify of shipment tracking change
 - [ ] api: notify buyer of order change
 - [ ] api: process inbout markket.place
-- [ ] storefront: Order,Purchase sends an email to slug@markket.place
 - [ ] api: forward email to store owner / notify them, so they could reply directly from their inbox - iphone when ready
 - [ ] api: receive form data and send an email to store owner
-- [ ] api: product extensions for download, or custom actions
-- [ ] api: endpoint to view order details, product downloads
+
 - [ ] api: endpoint to inbox store, in order details screen
 - [ ] api: endpoint to view inbox, in order details screen
-- [ ] api: line items, price, product missing when creating order
-- [ ] api: shipment & handling costs api
+- [ ] api: order notifies store.user.email or store.notifications_email
 
 ### v.0.9.31
 
 [#195](https://github.com/markket-place/api/pull/195/)
 
-- [ ] api: order includes product attachment
-- [ ] api: order create link by order_id
-- [ ] api: order paid, product attachment links
-- [ ] api: email order receipt missing session_id?=, order_id
-- [ ] api: order, create draft
-
+- [x] api: order includes product widgets log when paid
+- [x] api: order paid, product attachment links in email
+- [x] api: product extensions for download, or custom actions
+- [x] api: email order receipt missing session_id?=, order_id
+- [x] api: order, create draft
+- [x] api: order create link by order.uuid
+- [x] api: endpoint to view order details, product downloads
+- [x] api: Order,Purchase sends an email to slug@markket.place
+- [x] api: shipment & handling costs api, basic_per_unit each `{ US: { default, CA: 1 }}`
 
 ### v.0.9.30
 - [x] api: fix email order receipt
