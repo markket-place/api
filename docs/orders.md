@@ -32,3 +32,20 @@ Create orders is open for guest users to store a cart
 ```JSON
 {}
 ```
+
+## POST orders/:uuid/stripe-link
+
+```TS
+const res = await fetch(`${MARKKET_URL}/api/orders/${orderUuid}/stripe-link`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+});
+const { url } = await res.json();
+if (url) {
+  window.location.assign(url);
+}
+```
+
+```JSON
+{}
+```
