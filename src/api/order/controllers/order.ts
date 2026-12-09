@@ -186,7 +186,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
    * populates schema defaults (`order_status: 'open'`, `billing_type: 'one_time'`,
    * `billing_interval_count: 0`, `extra: {}`, and generated `uuid`).
    */
-  async createGuestOrder(ctx: { request: { body: any; }; badRequest: (arg0: string) => any; status: number; }) {
+  async createGuestOrder(ctx: any) {
     await this.validateQuery(ctx);
     const sanitizedQuery = await this.sanitizeQuery(ctx);
 
@@ -242,7 +242,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
    * GET /api/orders/:uuid
    * Find a single order by its `uuid` attribute.
    */
-  async findByUuid(ctx: { params: { uuid: string; }; badRequest: (arg0: string) => any; notFound: (arg0: string) => any; }) {
+  async findByUuid(ctx: any) {
     const uuid = ctx.params?.uuid?.trim();
 
     if (!uuid) {
@@ -277,7 +277,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
    * PUT /api/orders/:uuid
    * Update an existing order matched by `:uuid`. Never overwrites `uuid` or `store`.
    */
-  async updateByUuid(ctx: { params: { uuid: string; }; badRequest: (arg0: string) => any; notFound: (arg0: string) => any; request: { body: any; }; }) {
+  async updateByUuid(ctx: any) {
     const uuid = ctx.params?.uuid?.trim();
 
     if (!uuid) {
@@ -321,7 +321,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
   },
 
   // ** For logged in users buyer dashboard ** //
-  async customerOrders(ctx: { state: { user: any; }; unauthorized: (arg0: string) => any; }) {
+  async customerOrders(ctx: any) {
     const user = ctx.state.user;
 
     console.log({ user: user?.email?.lenght ?? 0 });

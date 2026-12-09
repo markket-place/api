@@ -25,6 +25,11 @@
 - [ ] api: endpoint to inbox store, in order details screen
 - [ ] api: endpoint to view inbox, in order details screen
 - [ ] api: order notifies store.user.email or store.notifications_email
+- [ ] api: activate open router
+
+### v.0.9.32
+
+- [x] api: email to store owner, ignore attachments
 
 ### v.0.9.31
 

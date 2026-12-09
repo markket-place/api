@@ -250,7 +250,8 @@ export const sendOrderNotification = async ({
     slug?: string;
   };
 }) => {
-  const replyToEmail = getStoreMailbox(store) || SENDGRID_REPLY_TO_EMAIL;
+  const storeMailbox = getStoreMailbox(store);
+  const replyToEmail = storeMailbox || SENDGRID_REPLY_TO_EMAIL;
   const optionalCc = getOptionalCcRecipients();
 
   console.info('notification::stripe:checkout.session.completed', {
@@ -272,16 +273,37 @@ export const sendOrderNotification = async ({
     return;
   }
 
+  const html = OrderNotificationHtml(order);
   const { attachments } = await buildOrderMediaAttachments(order);
+  const emailService = strapi.plugins['email'].services.email;
 
-  return await strapi.plugins['email'].services.email.send({
+  // 1. Customer copy: includes media attachments
+  const customerResult = await emailService.send({
     to: customer_email,
     from: SENDGRID_FROM_EMAIL,
-    cc: optionalCc,
     replyTo: replyToEmail,
     subject: `${store?.title || 'Markkët'}: Order Confirmation`,
     text: 'Thank you for your order!',
-    html: OrderNotificationHtml(order),
+    html,
     ...(attachments.length > 0 ? { attachments } : {}),
   });
+
+  // 2. Store / internal copy: no attachments
+  const internalRecipients = [
+    ...(storeMailbox ? [storeMailbox] : []),
+    ...(Array.isArray(optionalCc) ? optionalCc : optionalCc ? [optionalCc] : []),
+  ].filter((addr, idx, arr) => Boolean(addr) && addr !== customer_email && arr.indexOf(addr) === idx);
+
+  if (internalRecipients.length > 0) {
+    await emailService.send({
+      to: internalRecipients,
+      from: SENDGRID_FROM_EMAIL,
+      replyTo: customer_email,
+      subject: `${store?.title || 'Markkët'}: New Order #${order?.uuid || order?.documentId}`,
+      text: `New order received for ${store?.title || 'Markkët'}.`,
+      html,
+    });
+  }
+
+  return customerResult;
 };
