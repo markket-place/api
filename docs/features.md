@@ -1,35 +1,48 @@
 # Features
 
-## 2026
-- [ ] tienda: changing slug affects links and emails, what do? (warn? backfill? redirect)
-- [ ] config: clean up general config objects, urls, colors
+## 2027
+
+- [ ] api: review role names
+- [ ] api: prodigy webhooks
+- [ ] api: prodigy create order via API
 - [ ] AI: open router decides which action is needed { key: action, } for api to proceed
-- [ ] api: stripe, restrict redirect domains
-- [ ] api: twilio, whatsapp, inbound email with laravel cloud review
+- [ ] tienda: changing slug affects links and emails, what do? (warn? backfill? redirect)
 - [ ] tienda: api: send posthog events to track milestone (users, content posted)
 - [ ] tienda: read openSEO data
+- [ ] api: stripe, restrict redirect domains
+
+## 2026
+
+- [ ] config: clean up general config objects, urls, colors
+- [ ] api: whatsap bot new number
 - [ ] tienda: inbox: order creates a thread with the buyer and seller
-- [ ] stripe: staging uses test keys
 - [ ] tienda: notify of shipment tracking change
 - [ ] api: notify buyer of order change
 - [ ] api: process inbout markket.place
 - [ ] storefront: Order,Purchase sends an email to slug@markket.place
 - [ ] api: forward email to store owner / notify them, so they could reply directly from their inbox - iphone when ready
 - [ ] api: receive form data and send an email to store owner
-- [ ] api: review role names
-- [ ] api: prodigy webhooks
-- [ ] api: prodigy create order via API
-
 - [ ] api: product extensions for download, or custom actions
 - [ ] api: endpoint to view order details, product downloads
 - [ ] api: endpoint to inbox store, in order details screen
 - [ ] api: endpoint to view inbox, in order details screen
-- [ ] api: webhook fails to update order as paid
 - [ ] api: line items, price, product missing when creating order
-- [ ] api: email order receipt missing session_id?=
+- [ ] api: shipment & handling costs api
+
+### v.0.9.31
+
+[#195](https://github.com/markket-place/api/pull/195/)
+
+- [ ] api: order includes product attachment
+- [ ] api: order create link by order_id
+- [ ] api: order paid, product attachment links
+- [ ] api: email order receipt missing session_id?=, order_id
+- [ ] api: order, create draft
+
 
 ### v.0.9.30
 - [x] api: fix email order receipt
+- [x] api: webhook fails to update order as paid
 
 ### v0.9.28
 
