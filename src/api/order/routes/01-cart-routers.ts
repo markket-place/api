@@ -10,7 +10,7 @@ export default {
     },
     {
       method: 'POST',
-      paht: '/orders/:uuid/stripe-link',
+      path: '/orders/:uuid/stripe-link',
       handler: 'api::order.stripe.createLink',
       config: {
         auth: false,
