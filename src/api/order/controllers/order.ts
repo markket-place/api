@@ -187,55 +187,49 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
    * `billing_interval_count: 0`, `extra: {}`, and generated `uuid`).
    */
   async createGuestOrder(ctx: any) {
-    await this.validateQuery(ctx);
-    const sanitizedQuery = await this.sanitizeQuery(ctx);
+    const body = ctx.request.body ?? {};
+    const rawData =
+      body && typeof body.data === 'object' && !Array.isArray(body.data)
+        ? body.data
+        : body;
 
-    await this.validateInput(ctx.request.body, ctx);
-    const sanitizedInput = await this.sanitizeInput(ctx.request.body, ctx);
-
-    const rawBody = (ctx.request.body ?? {}) as Record<string, any>;
-    const rawData = (sanitizedInput?.data ?? {}) as Record<string, any>;
-    const bodyData = (rawBody?.data ?? {}) as Record<string, any>;
-
-    const storeRef = normalizeStoreRelation(
-      bodyData.store_id ?? rawBody.store_id ?? rawData.store
-    );
-
+    const storeRef = rawData.store_id ?? rawData.store;
     if (!storeRef) {
-      return ctx.badRequest('Missing required store_id in request body');
+      return ctx.badRequest('store or store_id is required');
     }
 
-    const matchedStores = await strapi.documents('api::store.store').findMany({
-      filters:
-        typeof storeRef === 'string'
-          ? { documentId: { $eq: storeRef } }
-          : { id: { $eq: storeRef } },
-      limit: 1,
+    // Remove relation/custom fields before sanitizeInput so Public role permissions don't reject them
+    const { store, store_id, uuid: _ignoredUuid, order_status: _ignoredStatus, ...scalarAndComponentData } = rawData;
+
+    const sanitized = await this.sanitizeInput(scalarAndComponentData, ctx);
+
+    const numericId = Number(storeRef);
+    const storeRecord = await strapi.db.query('api::store.store').findOne({
+      where: {
+        $or: [
+          { documentId: String(storeRef) },
+          ...(Number.isInteger(numericId) && numericId > 0 ? [{ id: numericId }] : []),
+        ],
+      },
     });
 
-    const targetStore = matchedStores[0];
-    if (!targetStore) {
-      return ctx.badRequest('Invalid store_id: referenced store does not exist');
+    if (!storeRecord) {
+      return ctx.badRequest('Store not found');
     }
 
-    const orderPayload = buildSchemaOrderPayload(rawData, {
-      isCreate: true,
-      storeDocumentId: targetStore.documentId,
-      uuid: typeof rawData.uuid === 'string' && rawData.uuid.trim() ? rawData.uuid.trim() : undefined,
-    });
-
+    const uuid = crypto.randomUUID();
     const created = await strapi.documents('api::order.order').create({
-      ...sanitizedQuery,
-      data: orderPayload,
+      data: {
+        ...(typeof sanitized === 'object' && sanitized !== null ? sanitized : {}),
+        uuid,
+        order_status: 'open',
+        store: storeRecord.documentId,
+      },
+      populate: ['store', 'details', 'shipping_address'],
     });
 
-    const sanitizedOutput = (await this.sanitizeOutput(created, ctx)) as Record<
-      string,
-      unknown
-    >;
-
-    ctx.status = 201;
-    return this.transformResponse(stripExtensions(sanitizedOutput));
+    const output = await this.sanitizeOutput(created, ctx);
+    return this.transformResponse(output);
   },
 
   /**
@@ -300,16 +294,25 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
     await this.validateQuery(ctx);
     const sanitizedQuery = await this.sanitizeQuery(ctx);
 
-    await this.validateInput(ctx.request.body, ctx);
-    const sanitizedInput = await this.sanitizeInput(ctx.request.body, ctx);
+    const body = ctx.request.body ?? {};
+    const rawData = (
+      body && typeof body.data === 'object' && !Array.isArray(body.data)
+        ? body.data
+        : body
+    ) as Record<string, any>;
 
-    const rawData = (sanitizedInput?.data ?? {}) as Record<string, any>;
     const updatePayload = buildSchemaOrderPayload(rawData, { isCreate: false });
+
+    await this.validateInput(updatePayload, ctx);
+    const sanitizedData = (await this.sanitizeInput(updatePayload, ctx)) as Record<
+      string,
+      any
+    >;
 
     const updated = await strapi.documents('api::order.order').update({
       documentId: existingOrder.documentId,
       ...sanitizedQuery,
-      data: updatePayload,
+      data: sanitizedData,
     });
 
     const sanitizedOutput = (await this.sanitizeOutput(updated, ctx)) as Record<
