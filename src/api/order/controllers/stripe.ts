@@ -104,12 +104,39 @@ function resolveItemShippingConfig(
   );
 }
 
+function buildPriceDataLineItem(
+  item: Record<string, any>,
+  order: Record<string, any>,
+  quantity: number,
+  unitDollars: number,
+  currency: string
+): Stripe.Checkout.SessionCreateParams.LineItem {
+  const productObj =
+    item?.product && typeof item.product === 'object' ? item.product : null;
+  const itemName =
+    item?.name ||
+    productObj?.title ||
+    productObj?.name ||
+    'Order Item';
+
+  return {
+    quantity,
+    price_data: {
+      currency,
+      unit_amount: Math.max(1, Math.round(unitDollars * 100)),
+      product_data: {
+        name: String(itemName),
+      },
+    },
+  };
+}
+
 export default ({ strapi }: { strapi: any }) => ({
   /**
    * POST /api/orders/:uuid/stripe-link
    * Loads order by uuid, calculates items + US shipping
-   * (price.extensions > product.extensions > store.extensions), saves the new
-   * session_id onto the order, and returns { url, sessionId, orderUuid, documentId }.
+   * (price.extensions > product.extensions > store.extensions), creates a Stripe
+   * Checkout session, saves session_id onto the order, and returns { url, sessionId, orderUuid, documentId }.
    */
   async createLink(ctx: any) {
     try {
@@ -131,7 +158,7 @@ export default ({ strapi }: { strapi: any }) => ({
         details: {
           populate: {
             product: {
-              populate: ['prices', 'prices.extensions', 'price', 'price.extensions', 'extensions'],
+              populate: ['extensions'],
             },
           },
         },
@@ -180,54 +207,44 @@ export default ({ strapi }: { strapi: any }) => ({
               ? Number(item.customAmount)
               : undefined;
 
-        const stripePriceId = item.stripe_price_id || item.price_id;
+        const unitPriceNum =
+          item.unit_price !== undefined && item.unit_price !== null
+            ? Number(item.unit_price)
+            : item.total_price !== undefined && item.total_price !== null
+              ? Number(item.total_price) / quantity
+              : undefined;
+
+        const stripePriceId =
+          typeof item.stripe_price_id === 'string' && item.stripe_price_id.trim()
+            ? item.stripe_price_id.trim()
+            : typeof item.price_id === 'string' && item.price_id.trim()
+              ? item.price_id.trim()
+              : undefined;
 
         if (
           typeof customAmount === 'number' &&
           Number.isFinite(customAmount) &&
           customAmount > 0
         ) {
-          lineItems.push({
-            quantity,
-            price_data: {
-              currency,
-              unit_amount: Math.round(customAmount * 100),
-              product_data: {
-                name:
-                  item.name ||
-                  (item.product as Record<string, any> | null)?.title ||
-                  (item.product as Record<string, any> | null)?.name ||
-                  'Order Item',
-              },
-            },
-          });
-        } else if (typeof stripePriceId === 'string' && stripePriceId.trim().startsWith('price_')) {
-          lineItems.push({
-            price: stripePriceId.trim(),
-            quantity,
-          });
+          lineItems.push(
+            buildPriceDataLineItem(item, order, quantity, customAmount, currency)
+          );
         } else if (
-          item.unit_price !== undefined &&
-          item.unit_price !== null &&
-          Number(item.unit_price) > 0
+          typeof unitPriceNum === 'number' &&
+          Number.isFinite(unitPriceNum) &&
+          unitPriceNum > 0
         ) {
+          lineItems.push(
+            buildPriceDataLineItem(item, order, quantity, unitPriceNum, currency)
+          );
+        } else if (stripePriceId && stripePriceId.startsWith('price_')) {
           lineItems.push({
+            price: stripePriceId,
             quantity,
-            price_data: {
-              currency,
-              unit_amount: Math.round(Number(item.unit_price) * 100),
-              product_data: {
-                name:
-                  item.name ||
-                  (item.product as Record<string, any> | null)?.title ||
-                  (item.product as Record<string, any> | null)?.name ||
-                  'Order Item',
-              },
-            },
           });
         } else {
           return ctx.badRequest(
-            'Each item in details must have a valid stripe_price_id, unit_price, or custom_amount'
+            'Each item in details must have a valid unit_price, total_price, custom_amount, or stripe_price_id'
           );
         }
       }
@@ -258,17 +275,81 @@ export default ({ strapi }: { strapi: any }) => ({
       const successUrl = `${baseUrl}${separator}order=${encodeURIComponent(order.uuid)}&session_id={CHECKOUT_SESSION_ID}`;
       const cancelUrl = `${baseUrl}${separator}order=${encodeURIComponent(order.uuid)}&canceled=1`;
 
-      const session = await stripeClient.checkout.sessions.create({
-        mode: order.billing_type === 'recurring' ? 'subscription' : 'payment',
-        line_items: lineItems,
-        success_url: successUrl,
-        cancel_url: cancelUrl,
-        metadata: {
-          orderDocumentId: order.documentId,
-          orderUuid: order.uuid,
-          storeId: store?.documentId || '',
-        },
-      });
+      let session: Stripe.Checkout.Session;
+      try {
+        session = await stripeClient.checkout.sessions.create({
+          mode: order.billing_type === 'recurring' ? 'subscription' : 'payment',
+          line_items: lineItems,
+          success_url: successUrl,
+          cancel_url: cancelUrl,
+          metadata: {
+            orderDocumentId: order.documentId,
+            orderUuid: order.uuid,
+            storeId: store?.documentId || '',
+          },
+        });
+      } catch (stripeErr: any) {
+        // If a price_ ID wasn't found in this Stripe mode/account, retry using unit_price/total_price/order.amount
+        const fallbackUnitDollars =
+          Number(order.amount ?? 0) > 0
+            ? Number(order.amount) /
+            Math.max(
+              1,
+              details.reduce(
+                (sum: number, d: any) => sum + Math.max(1, Number(d?.quantity ?? 1) || 1),
+                0
+              )
+            )
+            : 0;
+
+        if (fallbackUnitDollars > 0) {
+          const fallbackItems: Stripe.Checkout.SessionCreateParams.LineItem[] =
+            details.map((rawItem: any) => {
+              const qty = Math.max(1, Number(rawItem?.quantity ?? 1) || 1);
+              const perUnit =
+                rawItem?.unit_price && Number(rawItem.unit_price) > 0
+                  ? Number(rawItem.unit_price)
+                  : rawItem?.total_price && Number(rawItem.total_price) > 0
+                    ? Number(rawItem.total_price) / qty
+                    : fallbackUnitDollars;
+              return buildPriceDataLineItem(rawItem, order, qty, perUnit, currency);
+            });
+
+          if (shippingDollars > 0) {
+            fallbackItems.push({
+              quantity: 1,
+              price_data: {
+                currency,
+                unit_amount: Math.round(shippingDollars * 100),
+                product_data: {
+                  name: stateCode
+                    ? `US Shipping (${String(stateCode).toUpperCase()})`
+                    : 'US Shipping',
+                },
+              },
+            });
+          }
+
+          strapi.log.warn(
+            '[order.stripe.createLink] Retrying with price_data after Stripe error:',
+            stripeErr?.message
+          );
+
+          session = await stripeClient.checkout.sessions.create({
+            mode: order.billing_type === 'recurring' ? 'subscription' : 'payment',
+            line_items: fallbackItems,
+            success_url: successUrl,
+            cancel_url: cancelUrl,
+            metadata: {
+              orderDocumentId: order.documentId,
+              orderUuid: order.uuid,
+              storeId: store?.documentId || '',
+            },
+          });
+        } else {
+          throw stripeErr;
+        }
+      }
 
       const existingAttempts = Array.isArray(order.payment_attempts)
         ? order.payment_attempts
@@ -278,7 +359,8 @@ export default ({ strapi }: { strapi: any }) => ({
         documentId: order.documentId,
         data: {
           stripe_payment_id: session.id,
-          order_status: order.order_status === 'open' ? 'pending' : order.order_status,
+          order_status:
+            order.order_status === 'open' ? 'pending' : order.order_status,
           payment_attempts: [
             ...existingAttempts,
             {
@@ -299,8 +381,16 @@ export default ({ strapi }: { strapi: any }) => ({
         documentId: order.documentId,
       };
     } catch (error: any) {
-      strapi.log.error('[order.stripe.createLink] failed:', error);
-      return ctx.badRequest(error?.message || 'Failed to create Stripe checkout link');
+      strapi.log.error('[order.stripe.createLink] failed:', {
+        message: error?.message,
+        type: error?.type,
+        code: error?.code,
+        param: error?.param,
+        details: error?.details,
+      });
+      return ctx.badRequest(
+        error?.message || 'Failed to create Stripe checkout link'
+      );
     }
   },
 });

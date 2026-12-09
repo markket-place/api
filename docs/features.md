@@ -14,7 +14,7 @@
 ## 2026
 
 - [ ] config: clean up general config objects, urls, colors
-- [ ] api: whatsap bot new number
+- [ ] api: whatsapp bot new number
 - [ ] tienda: inbox: order creates a thread with the buyer and seller
 - [ ] tienda: notify of shipment tracking change
 - [ ] api: notify buyer of order change
@@ -26,10 +26,12 @@
 - [ ] api: endpoint to view inbox, in order details screen
 - [ ] api: order notifies store.user.email or store.notifications_email
 - [ ] api: activate open router
+- [ ] api: hotfix: details.product not relating
 
 ### v.0.9.32
 
 - [x] api: email to store owner, ignore attachments
+- [x] api: buyer receives attachments in email
 
 ### v.0.9.31
 
