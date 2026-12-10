@@ -408,7 +408,8 @@ function humanizeSlug(slug?: string): string {
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-function renderExtensionBlocks(order: any, theme: any): string {
+/** Can read store, product & price extensions to display or interact after purchase */
+export function renderExtensionBlocks(order: any, theme: any): string {
   const extensions: OrderExtensionEntry[] = Array.isArray(order?.extensions)
     ? order.extensions
     : [];
@@ -469,12 +470,12 @@ function renderExtensionBlocks(order: any, theme: any): string {
     .join('');
 };
 
-export const OrderNotificationHtml = (order: any) => {
+export const OrderNotificationHtml = (order: any, store: { slug: string }) => {
   const theme = resolveTheme();
   const orderUuid = order?.uuid || '';
   const displayOrderId = orderUuid || order?.documentId || order?.stripe_payment_id || 'Pending';
-  const receiptUrl = `https://markket.place/receipt?order_id=${encodeURIComponent(orderUuid)}`;
-  const extensionsHtml = renderExtensionBlocks(order, theme);
+  const receiptUrl = `https://markket.place/${store.slug}/receipt?order_id=${encodeURIComponent(orderUuid)}`;
+  // const extensionsHtml = renderExtensionBlocks(order, theme);
   const content = `
     <p style="margin:0 0 6px 0;font-size:20px;line-height:1.3;">🎁 Order received!</p>
     <p style="margin:0 0 14px 0;">Thank you for your purchase. Your receipt is ready and the seller has already been notified.</p>

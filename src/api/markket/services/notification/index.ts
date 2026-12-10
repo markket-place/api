@@ -273,11 +273,13 @@ export const sendOrderNotification = async ({
     return;
   }
 
-  const html = OrderNotificationHtml(order);
+  const html = OrderNotificationHtml(order, { slug: store.slug });
   const { attachments } = await buildOrderMediaAttachments(order);
   const emailService = strapi.plugins['email'].services.email;
 
   // 1. Customer copy: includes media attachments
+  console.log(`notification:purchase:attachments?:${attachments.length}`);
+
   const customerResult = await emailService.send({
     to: customer_email,
     from: SENDGRID_FROM_EMAIL,
@@ -287,6 +289,14 @@ export const sendOrderNotification = async ({
     html,
     ...(attachments.length > 0 ? { attachments } : {}),
   });
+  //   attachments: [
+  //   {
+  //     filename: 'invoice.pdf',
+  //     content: pdfBuffer, // Supports Buffer, Stream, local path, or URL
+  //     contentType: 'application/pdf',
+  //   },
+  // ],
+
 
   // 2. Store / internal copy: no attachments
   const internalRecipients = [
