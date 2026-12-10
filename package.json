@@ -21,6 +21,7 @@
     "@strapi/plugin-users-permissions": "5.65.0",
     "@strapi/provider-email-nodemailer": "5.65.0",
     "@strapi/provider-upload-aws-s3": "5.65.0",
+    "@strapi/sdk-plugin": "^6.1.1",
     "@strapi/strapi": "5.65.0",
     "@types/react": "18.3.1",
     "esbuild": "0.28.0",
@@ -48,10 +49,7 @@
     "**/@rushstack/node-core-library/ajv": "8.18.0",
     "sirv": "3.0.2",
     "@lezer/common": "1.5.0",
-    "@lezer/highlight": "1.2.1",
-    "style-mod": "4.1.2",
-    "nodemailer": "9.0.1",
-    "vite": "6.4.3"
+    "@lezer/highlight": "1.2.1"
   },
   "author": {
     "name": "markket-place"

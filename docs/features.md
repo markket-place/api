@@ -33,6 +33,7 @@
 - [ ] api: order notifies store.user.email or store.notifications_email
 - [ ] api: activate open router
 - [ ] api: hotfix: details.product not relating
+- [ ] api: notify buyer of order change
 
 ### v.0.9.32
 
