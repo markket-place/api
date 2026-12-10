@@ -10,6 +10,12 @@
 - [ ] tienda: api: send posthog events to track milestone (users, content posted)
 - [ ] tienda: read openSEO data
 - [ ] api: stripe, restrict redirect domains
+- [ ] admin: review plugins (custom fields, forms, content editors, widgets)
+- [ ] cli: publish astro(react)-content reader, skills and template references
+- [ ] extensions: publish posthog extension
+- [ ] extensions: publish markket strapi commerce extensions (strapi to markket create_links, webhooks, etc)
+- [ ] admin: api_keys for devs
+- [ ] api: redo webhook reactions to stripe, https://community.strapi.io/marketplace/strapi-5-plugin-for-stripe
 
 ## 2026
 

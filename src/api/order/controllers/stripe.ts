@@ -170,6 +170,7 @@ export default ({ strapi }: { strapi: any }) => ({
         populate: populateConfig,
         limit: 1,
       });
+
       const order = byUuid[0] ?? null;
 
       if (!order) {
@@ -268,12 +269,14 @@ export default ({ strapi }: { strapi: any }) => ({
       const baseUrl =
         (ctx.request?.body?.redirect_to_url as string | undefined) ||
         (store?.slug
-          ? `https://markket.place/store/${store.slug}/receipt`
-          : 'https://markket.place/receipt');
+          ? `https://markket.place/${store.slug}`
+          : 'https://markket.place');
+
+      console.log(`markket:order:stripe:_link_for_store:${baseUrl}`, { store });
 
       const separator = baseUrl.includes('?') ? '&' : '?';
-      const successUrl = `${baseUrl}${separator}order=${encodeURIComponent(order.uuid)}&session_id={CHECKOUT_SESSION_ID}`;
-      const cancelUrl = `${baseUrl}${separator}order=${encodeURIComponent(order.uuid)}&canceled=1`;
+      const successUrl = `${baseUrl}/receipt${separator}order_id=${encodeURIComponent(order.uuid)}`;
+      const cancelUrl = `${baseUrl}/checkout${separator}order_id=${encodeURIComponent(order.uuid)}&canceled=1`;
 
       let session: Stripe.Checkout.Session;
       try {

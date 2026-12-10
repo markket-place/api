@@ -84,3 +84,22 @@ Before merging:
 - Email/newsletter: [docs/email.md](docs/email.md), [docs/NEWSLETTER_SYSTEM.md](docs/NEWSLETTER_SYSTEM.md)
 - Extensions/encryption: [docs/extensions.md](docs/extensions.md), [docs/encrypted-attributes.md](docs/encrypted-attributes.md)
 - Deploy/docker: [docs/deploy.md](docs/deploy.md), [docs/docker.md](docs/docker.md)
+
+## VSCode Copilot
+
+Using VSCODE as main interface to develop. With Copilot using OpenRouter BYOK
+
+`deepseek/deepseek-v4.1-flash`, `anthropic/claude-sonnet-4.6`, `openai/gpt-5.3-codex`
+
+
+
+Daily Driver (90% of coding)	deepseek/deepseek-v4.1-flash	Best price-to-performance. Dirt cheap, fast (~250 tok/s), and handles TypeScript, React/Node, and Copilot tool-calling (file reads/edits) cleanly without burning credits
+
+Cheapest OpenAI Alternative	openai/gpt-6-luna (or openai/gpt-5-nano)	Ultra-low session cost. Great if you prefer OpenAI's strict adherence to diff/edit formats and tool schemas (~$0.02–$0.03 per multi-turn session)
+
+Heavy Bug / Architecture Escalation	anthropic/claude-sonnet-4.6	When Flash gets stuck. Switch to this in the dropdown only when refactoring across many files or fixing tricky logic bugs, then switch back to Flash
+
+### VS Code BYOK Tips to Save Money
+
+1. Start new chats often: VS Code sends the entire conversation history with every single message. Clicking New Chat (+) when switching tasks stops your input token bill from snowballing
+
