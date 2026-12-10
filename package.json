@@ -1,7 +1,7 @@
 {
   "name": "markket-api",
   "private": true,
-  "version": "0.9.36",
+  "version": "0.9.38",
   "description": "Markkët API, powered by strapi:postgres",
   "scripts": {
     "dev": "yarn strapi develop",
@@ -58,7 +58,7 @@
     "uuid": "d945c243-b70c-4ef4-83b0-45bdf201fb89"
   },
   "engines": {
-    "node": ">=24",
+    "node": ">=22",
     "npm": ">=11.0.0"
   },
   "license": "SEE LICENSE IN LICENSE",

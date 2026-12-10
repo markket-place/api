@@ -16,6 +16,7 @@
 - [ ] extensions: publish markket strapi commerce extensions (strapi to markket create_links, webhooks, etc)
 - [ ] admin: api_keys for devs
 - [ ] api: redo webhook reactions to stripe, https://community.strapi.io/marketplace/strapi-5-plugin-for-stripe
+- [ ] api: store created email failing
 
 ## 2026
 

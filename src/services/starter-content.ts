@@ -73,13 +73,13 @@ function fallbackStarterPages(storeName: string): StarterPageTemplate[] {
       title: 'Homepage',
       slug: 'home',
       content: [
-        toHeadingBlock(`Welcome to ${storeName}`),
-        toParagraphBlock(`${storeName} is a focused space for useful ideas, practical resources, and updates that help people move forward.`),
-        toParagraphBlock('Start with the essentials, explore what is new, and check back for steady improvements each week.'),
+        toHeadingBlock(`${storeName}`),
+        toParagraphBlock(`${storeName} homepage`),
+        toParagraphBlock('coming soon.'),
       ],
       seo: {
         metaTitle: `${storeName} Home`,
-        metaDescription: `Explore ${storeName}: useful resources, fresh updates, and a clear path to get started.`,
+        metaDescription: `Explore ${storeName} on markket.`,
       },
     },
     {
@@ -88,7 +88,6 @@ function fallbackStarterPages(storeName: string): StarterPageTemplate[] {
       content: [
         toHeadingBlock('Stay close to the story'),
         toParagraphBlock(`Sign up for useful updates, new ideas, and occasional highlights from ${storeName}.`),
-        toParagraphBlock('No noise, just meaningful updates when there is something genuinely worth sharing.'),
       ],
       seo: {
         metaTitle: `${storeName} Newsletter`,
@@ -99,13 +98,12 @@ function fallbackStarterPages(storeName: string): StarterPageTemplate[] {
       title: `About ${storeName}`,
       slug: 'about',
       content: [
-        toHeadingBlock('About'),
-        toParagraphBlock(`${storeName} exists to share thoughtful work, useful guidance, and a clear perspective on what matters.`),
-        toParagraphBlock('Everything here is designed to be practical, trustworthy, and easy to apply in real life.'),
+        toHeadingBlock(`About ${storeName}`),
+        toParagraphBlock(` coming soon.`),
       ],
       seo: {
         metaTitle: `About ${storeName}`,
-        metaDescription: `Learn the story behind ${storeName} and the values guiding its work and updates.`,
+        metaDescription: `a markket storefront .`,
       },
     },
   ];
@@ -113,16 +111,15 @@ function fallbackStarterPages(storeName: string): StarterPageTemplate[] {
 
 function fallbackStarterArticle(storeName: string, storeSlug: string): StarterArticleTemplate {
   return {
-    title: `A first note from ${storeName}`,
-    slug: `first-note-${storeSlug}`,
+    title: `${storeName} blog`,
+    slug: `welcome`,
     content: [
       toHeadingBlock(`Hello from ${storeName}`),
-      toParagraphBlock(`${storeName} is now open, and this first note is our way of saying welcome.`),
-      toParagraphBlock('Expect useful ideas, occasional stories, and timely updates whenever something meaningful is ready.'),
+      toParagraphBlock(`Blog coming soon.`),
     ],
     seo: {
-      metaTitle: `A first note from ${storeName}`,
-      metaDescription: `Meet ${storeName} in this opening note and discover what is coming next.`,
+      metaTitle: `${storeName} blog`,
+      metaDescription: `Meet ${storeName} and our initiatives.`,
     },
   };
 }
@@ -130,8 +127,8 @@ function fallbackStarterArticle(storeName: string, storeSlug: string): StarterAr
 function fallbackOwnerEmail(storeName: string): StarterOwnerEmailTemplate {
   return {
     subject: `Congrats on your new store: ${storeName}`,
-    introLine: 'Your space is live. Start by publishing your homepage and one core page this week.',
-    adviceLine: 'Keep copy short and clear, and publish one small improvement regularly.',
+    introLine: 'Your space is live. Start by editing your homepage and adding some pictures.',
+    adviceLine: 'Keep it simple, and publish small improvements regularly.',
   };
 }
 
@@ -240,11 +237,11 @@ function normalizeAiArticle(input: unknown, storeName: string, storeSlug: string
 
 function buildPrompt(input: GenerateStarterPagesInput): string {
   const seedLine = input.seed?.trim() ? `Seed guidance: ${input.seed.trim()}` : 'Seed guidance: none';
-  const voiceLine = input.voice?.trim() ? input.voice.trim() : 'Markket voice: modern, thoughtful, independent, useful, no hype.';
+  const voiceLine = input.voice?.trim() ? input.voice.trim() : 'Markket voice: modern, thoughtful, independent, useful, concise, effective.';
   const domainLine = summarizeDomainSignals(input);
 
   return [
-    'You are writing concise launch content for a new project in the Markketplace ecosystem.',
+    'You are writing concise launch content for a new project in the markkët CMS',
     `Store name: ${input.storeName}`,
     `Store slug: ${input.storeSlug}`,
     domainLine,
@@ -258,8 +255,8 @@ function buildPrompt(input: GenerateStarterPagesInput): string {
     '- No markdown, no HTML, no emojis.',
     '- Include exactly 3 pages in this order: home, newsletter, about.',
     '- Include exactly 1 article that feels like a first post or launch note.',
-    '- Each paragraph should be 1 sentence.',
-    '- Keep SEO description under 160 characters.',
+    '- Each paragraph should be brief.',
+    '- Keep SEO title and description following best practices.',
   ].join('\n');
 }
 
