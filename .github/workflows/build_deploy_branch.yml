@@ -1,0 +1,39 @@
+name: Build Strapi for Cloud
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'yarn'
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile
+
+      - name: Build Strapi Admin
+        env:
+          NODE_OPTIONS: "--max-old-space-size=4096"
+        run: yarn build
+
+      - name: Push built dist/ to deploy branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@https://github.com"
+          git checkout -B deploy
+          git add -f dist
+          git commit -m "chore: pre-built strapi admin [skip ci]" || exit 0
+          git push -f origin deploy
