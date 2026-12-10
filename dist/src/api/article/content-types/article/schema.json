@@ -1,0 +1,66 @@
+{
+    "kind": "collectionType",
+    "collectionName": "articles",
+    "info": {
+        "singularName": "article",
+        "pluralName": "articles",
+        "displayName": "Article",
+        "description": ""
+    },
+    "options": {
+        "draftAndPublish": true
+    },
+    "pluginOptions": {},
+    "attributes": {
+        "title": {
+            "type": "string"
+        },
+        "content": {
+            "type": "blocks"
+        },
+        "creator": {
+            "type": "relation",
+            "relation": "oneToOne",
+            "target": "plugin::users-permissions.user"
+        },
+        "cover": {
+            "type": "media",
+            "multiple": false,
+            "required": false,
+            "allowedTypes": [
+                "images"
+            ]
+        },
+        "slug": {
+            "type": "string",
+            "unique": false
+        },
+        "store": {
+            "type": "relation",
+            "relation": "manyToOne",
+            "target": "api::store.store"
+        },
+        "tags": {
+            "type": "component",
+            "repeatable": true,
+            "component": "common.tag"
+        },
+        "seo": {
+            "type": "component",
+            "repeatable": false,
+            "component": "common.seo"
+        },
+        "widgets": {
+            "type": "relation",
+            "relation": "oneToMany",
+            "target": "api::widget.widget",
+            "mappedBy": "article"
+        },
+        "category": {
+            "type": "relation",
+            "relation": "manyToOne",
+            "target": "api::category.category",
+            "inversedBy": "articles"
+        }
+    }
+}

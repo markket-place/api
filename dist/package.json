@@ -1,0 +1,70 @@
+{
+    "name": "markket-api",
+    "private": true,
+    "version": "0.9.39",
+    "description": "Markkët API, powered by strapi:postgres",
+    "scripts": {
+        "dev": "yarn strapi develop",
+        "develop": "strapi develop",
+        "start": "strapi start",
+        "build:plugin": "echo 'skipping plugin npm run build --prefix src/plugins/markketplace'",
+        "build": "yarn run build:plugin && yarn strapi build",
+        "deploy": "yarn strapi deploy",
+        "validate:schemas": "node scripts/validate-schemas.js",
+        "api:docs": "node scripts/api-docs.js",
+        "api:test": "node scripts/api-test.js",
+        "ts:generate": "yarn strapi ts:generate-types",
+        "events:verify-tz": "node scripts/verify-event-timezones.js"
+    },
+    "dependencies": {
+        "@strapi-community/plugin-healthcheck": "^1.1.1",
+        "@strapi/plugin-users-permissions": "5.65.0",
+        "@strapi/provider-email-nodemailer": "5.65.0",
+        "@strapi/provider-upload-aws-s3": "5.65.0",
+        "@strapi/sdk-plugin": "^6.1.1",
+        "@strapi/strapi": "5.65.0",
+        "@types/react": "18.3.1",
+        "esbuild": "0.28.0",
+        "fast-xml-parser": "5.5.11",
+        "get-strapi-schema": "^0.0.3",
+        "glob": "^13.0.6",
+        "node-addon-api": "^8.1.0",
+        "node-gyp": "^13.0.1",
+        "pg": "^8.20.0",
+        "react": "^18.3.1",
+        "react-dom": "^18.3.1",
+        "react-router-dom": "^6.30.3",
+        "sharp": "^0.35.3",
+        "stripe": "^22.0.1",
+        "styled-components": "^6.4.0",
+        "twilio": "^5.13.1",
+        "vite": "^8.3.5"
+    },
+    "optionalDependencies": {
+        "@img/sharp-darwin-arm64": "0.34.5",
+        "@img/sharp-linux-x64": "0.34.5"
+    },
+    "resolutions": {
+        "@rushstack/node-core-library/ajv": "8.18.0",
+        "**/@rushstack/node-core-library/ajv": "8.18.0",
+        "sirv": "3.0.2",
+        "@lezer/common": "1.5.0",
+        "@lezer/highlight": "1.2.1"
+    },
+    "author": {
+        "name": "markket-place"
+    },
+    "strapi": {
+        "uuid": "d945c243-b70c-4ef4-83b0-45bdf201fb89"
+    },
+    "engines": {
+        "node": ">=22",
+        "npm": ">=11.0.0"
+    },
+    "license": "SEE LICENSE IN LICENSE",
+    "packageManager": "yarn@1.22.22",
+    "devDependencies": {
+        "turbo": "^2.9.6",
+        "typescript": "^7.0.2"
+    }
+}

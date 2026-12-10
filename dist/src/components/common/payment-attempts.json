@@ -1,0 +1,33 @@
+{
+    "collectionName": "components_common_payment_attempts",
+    "info": {
+        "displayName": "Payment_attempts",
+        "icon": "scissors"
+    },
+    "options": {},
+    "attributes": {
+        "timestamp": {
+            "type": "datetime"
+        },
+        "session_id": {
+            "type": "string"
+        },
+        "buyer_email": {
+            "type": "string"
+        },
+        "payment_attempt_status": {
+            "type": "enumeration",
+            "enum": [
+                "Succeeded",
+                "Incomplete",
+                "Failed",
+                "Uncaptured",
+                "Canceled",
+                "Refunded"
+            ]
+        },
+        "reason": {
+            "type": "string"
+        }
+    }
+}

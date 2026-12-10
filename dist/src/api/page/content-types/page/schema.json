@@ -1,0 +1,102 @@
+{
+    "kind": "collectionType",
+    "collectionName": "pages",
+    "info": {
+        "singularName": "page",
+        "pluralName": "pages",
+        "displayName": "Page",
+        "description": ""
+    },
+    "options": {
+        "draftAndPublish": true
+    },
+    "pluginOptions": {
+        "i18n": {
+            "localized": true
+        }
+    },
+    "attributes": {
+        "title": {
+            "pluginOptions": {
+                "i18n": {
+                    "localized": true
+                }
+            },
+            "type": "string",
+            "required": true
+        },
+        "content": {
+            "pluginOptions": {
+                "i18n": {
+                    "localized": true
+                }
+            },
+            "type": "blocks"
+        },
+        "active": {
+            "pluginOptions": {
+                "i18n": {
+                    "localized": true
+                }
+            },
+            "type": "boolean"
+        },
+        "store": {
+            "type": "relation",
+            "relation": "manyToOne",
+            "target": "api::store.store"
+        },
+        "albums": {
+            "type": "relation",
+            "relation": "manyToMany",
+            "target": "api::album.album",
+            "label": "Albums",
+            "inversedBy": "pages"
+        },
+        "creator": {
+            "type": "relation",
+            "relation": "oneToOne",
+            "target": "admin::user"
+        },
+        "owner": {
+            "type": "relation",
+            "relation": "oneToOne",
+            "target": "plugin::users-permissions.user"
+        },
+        "slug": {
+            "pluginOptions": {
+                "i18n": {
+                    "localized": true
+                }
+            },
+            "type": "string",
+            "unique": false,
+            "required": true,
+            "maxLength": 40
+        },
+        "seo": {
+            "type": "component",
+            "repeatable": false,
+            "pluginOptions": {
+                "i18n": {
+                    "localized": true
+                }
+            },
+            "component": "common.seo"
+        },
+        "widgets": {
+            "type": "relation",
+            "relation": "oneToMany",
+            "target": "api::widget.widget",
+            "mappedBy": "page"
+        },
+        "menuOrder": {
+            "pluginOptions": {
+                "i18n": {
+                    "localized": true
+                }
+            },
+            "type": "integer"
+        }
+    }
+}

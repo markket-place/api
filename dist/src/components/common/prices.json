@@ -1,0 +1,81 @@
+{
+    "collectionName": "components_common_prices",
+    "info": {
+        "displayName": "Prices",
+        "icon": "music",
+        "description": ""
+    },
+    "options": {},
+    "attributes": {
+        "pictures": {
+            "type": "media",
+            "multiple": true,
+            "required": false,
+            "allowedTypes": [
+                "images"
+            ]
+        },
+        "name": {
+            "type": "string"
+        },
+        "price": {
+            "type": "decimal"
+        },
+        "stripe_id": {
+            "type": "string"
+        },
+        "currency": {
+            "type": "string"
+        },
+        "description": {
+            "type": "text"
+        },
+        "hidden": {
+            "type": "boolean",
+            "default": false
+        },
+        "extra": {
+            "type": "json",
+            "default": {}
+        },
+        "inventory": {
+            "type": "integer",
+            "default": null
+        },
+        "extensions": {
+            "type": "component",
+            "repeatable": true,
+            "component": "common.extensions_config"
+        },
+        "billing_type": {
+            "type": "enumeration",
+            "enum": [
+                "one_time",
+                "recurring"
+            ],
+            "default": "one_time"
+        },
+        "billing_interval": {
+            "type": "enumeration",
+            "enum": [
+                "day",
+                "week",
+                "month",
+                "year"
+            ]
+        },
+        "billing_interval_count": {
+            "type": "integer",
+            "default": 0
+        },
+        "fulfillments": {
+            "type": "relation",
+            "relation": "manyToMany",
+            "target": "api::fulfillment.fulfillment"
+        },
+        "ships_to": {
+            "type": "json",
+            "default": []
+        }
+    }
+}

@@ -1,0 +1,705 @@
+"use strict";
+/**
+ * Store Dashboard Service
+ *
+ * Efficient aggregation of store metrics for dashboard display
+ * Handles both content counts and sales analytics
+ */
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.warmStoreStatsCache = warmStoreStatsCache;
+exports.getContentCounts = getContentCounts;
+exports.getSalesSummary = getSalesSummary;
+exports.getRecentOrders = getRecentOrders;
+exports.calculateOnboardingProgress = calculateOnboardingProgress;
+exports.getDashboardData = getDashboardData;
+exports.getStripeStatus = getStripeStatus;
+exports.getRecentActivity = getRecentActivity;
+exports.getQuickStats = getQuickStats;
+exports.getVisibilityFlags = getVisibilityFlags;
+const STORE_STATS_CACHE_KEY = 'dashboard_stats_cache';
+const STORE_STATS_CACHE_TTL_MS = 5 * 60 * 1000;
+async function getStoreSettings(storeId) {
+    const stores = await strapi.documents('api::store.store').findMany({
+        filters: { documentId: storeId },
+        populate: ['settings'],
+        limit: 1,
+    });
+    return stores?.[0]?.settings || null;
+}
+async function persistStoreStatsCache(storeId, payload) {
+    try {
+        const settings = await getStoreSettings(storeId);
+        const nextMeta = {
+            ...(settings?.meta || {}),
+            [STORE_STATS_CACHE_KEY]: payload,
+        };
+        if (settings?.documentId) {
+            await strapi.documents('api::store.store-setting').update({
+                documentId: settings.documentId,
+                meta: nextMeta
+            });
+            return;
+        }
+        await strapi.documents('api::store.store-setting').create({
+            data: {
+                store: storeId,
+                meta: nextMeta,
+            },
+        });
+    }
+    catch (error) {
+        console.warn('[DASHBOARD] Failed to persist stats cache', { storeId, message: error?.message });
+    }
+}
+async function getCachedOrFreshStoreStats(storeId) {
+    const settings = await getStoreSettings(storeId);
+    const cached = settings?.meta?.[STORE_STATS_CACHE_KEY];
+    if (cached?.generated_at) {
+        const ageMs = Date.now() - new Date(cached.generated_at).getTime();
+        if (ageMs >= 0 && ageMs <= STORE_STATS_CACHE_TTL_MS) {
+            return cached;
+        }
+    }
+    const [content, sales_30d] = await Promise.all([
+        getContentCounts(storeId),
+        getSalesSummary(storeId, 30),
+    ]);
+    const fresh = {
+        generated_at: new Date().toISOString(),
+        content,
+        sales_30d,
+    };
+    void persistStoreStatsCache(storeId, fresh);
+    return fresh;
+}
+/**
+ * Warm dashboard cache proactively (e.g., right after store creation)
+ * so first dashboard load does not pay aggregation cost.
+ */
+async function warmStoreStatsCache(storeId) {
+    if (!storeId) {
+        return;
+    }
+    await getCachedOrFreshStoreStats(storeId);
+}
+/**
+ * Get content counts for a store
+ */
+async function getContentCounts(storeId) {
+    const [articles, pages, events, products] = await Promise.all([
+        strapi.documents('api::article.article').count({
+            filters: { store: { documentId: storeId } }
+        }),
+        strapi.documents('api::page.page').count({
+            filters: { store: { documentId: storeId } }
+        }),
+        strapi.documents('api::event.event').count({
+            filters: { stores: { documentId: storeId } }
+        }),
+        strapi.documents('api::product.product').count({
+            filters: { stores: { documentId: storeId } }
+        }),
+    ]);
+    return {
+        articles,
+        pages,
+        events,
+        products,
+    };
+}
+/**
+ * Get sales summary for a store
+ */
+async function getSalesSummary(storeId, daysBack = 30) {
+    const since = new Date();
+    since.setDate(since.getDate() - daysBack);
+    const orders = await strapi.db.query('api::order.order').findMany({
+        where: {
+            store: { documentId: storeId },
+            createdAt: { $gte: since.toISOString() },
+        },
+        select: ['amount', 'order_status', 'extra'],
+    });
+    let totalRevenue = 0;
+    let totalPlatformFees = 0;
+    let totalStripeFees = 0;
+    let pending = 0;
+    let completed = 0;
+    for (const order of orders) {
+        const amountCents = Math.round(order.amount * 100);
+        totalRevenue += amountCents;
+        if (order.order_status === 'pending')
+            pending++;
+        if (order.order_status === 'completed' || order.order_status === 'paid')
+            completed++;
+        const extra = order.extra;
+        if (extra?.stripe_estimated_fees) {
+            totalPlatformFees += extra.stripe_estimated_fees.platform_fee_cents || 0;
+            totalStripeFees += extra.stripe_estimated_fees.stripe_fee_cents || 0;
+        }
+        else if (extra?.stripe_actual_fees) {
+            totalStripeFees += extra.stripe_actual_fees.fees_cents || 0;
+        }
+    }
+    const estimatedPayout = totalRevenue - totalPlatformFees - totalStripeFees;
+    return {
+        total_revenue_cents: totalRevenue,
+        total_revenue_usd: (totalRevenue / 100).toFixed(2),
+        total_orders: orders.length,
+        pending_orders: pending,
+        completed_orders: completed,
+        total_platform_fees_cents: totalPlatformFees,
+        total_platform_fees_usd: (totalPlatformFees / 100).toFixed(2),
+        total_stripe_fees_cents: totalStripeFees,
+        total_stripe_fees_usd: (totalStripeFees / 100).toFixed(2),
+        estimated_payout_cents: estimatedPayout,
+        estimated_payout_usd: (estimatedPayout / 100).toFixed(2),
+    };
+}
+/**
+ * Get recent orders for a store
+ */
+async function getRecentOrders(storeId, limit = 10) {
+    const orders = await strapi.db.query('api::order.order').findMany({
+        where: { store: { documentId: storeId } },
+        orderBy: { createdAt: 'desc' },
+        limit,
+        select: ['documentId', 'amount', 'order_status', 'createdAt'],
+    });
+    return orders.map(order => ({
+        id: order.documentId,
+        amount: order.amount,
+        order_status: order.order_status,
+        created_at: order.createdAt,
+    }));
+}
+/**
+ * Use content signals to calculate onboarding completeness
+ */
+function calculateOnboardingProgress(store, counts, salesSummary) {
+    // Check SEO completeness (shows metadata understanding)
+    const hasSEOTitle = !!(store?.seo?.metaTitle && store.seo.metaTitle.length > 10);
+    const hasSEODescription = !!(store?.seo?.metaDescription && store.seo.metaDescription.length > 50);
+    const hasSEOImage = !!store?.seo?.socialImage?.id;
+    const hasSEOComplete = hasSEOTitle && hasSEODescription;
+    // Debug logging to see what we actually get
+    console.log('[Dashboard] Image debug', {
+        store: store?.id,
+        logo: store?.logo ? { id: store.logo.id, url: store.logo.url } : null,
+        cover: store?.cover ? { id: store.cover.id, url: store.cover.url } : null,
+        favicon: store?.favicon ? { id: store.favicon.id, url: store.favicon.url } : null,
+        seo_socialImage: store?.seo?.socialImage ? { id: store.seo.socialImage.id } : null,
+    });
+    // Count images - populated media have .id and .url
+    const imageCount = [
+        store?.logo?.id,
+        store?.cover?.id,
+        store?.favicon?.id,
+        store?.seo?.socialImage?.id,
+    ].filter(Boolean).length;
+    const checks = {
+        // Required (critical path)
+        has_description: !!(store?.description && store.description.length > 20),
+        has_logo: !!store?.logo?.id,
+        has_stripe: !!store?.stripe_customer_id,
+        // Content (growth indicators)
+        has_content: (counts.articles + counts.pages) > 0,
+        has_products: counts.products > 0,
+        // Optional (nice-to-have)
+        has_cover: !!store?.cover?.id,
+        has_social: !!(store?.urls && store.urls.length > 0),
+        has_settings: !!store?.settings,
+        has_favicon: !!store?.favicon?.id,
+        // SEO sophistication
+        has_seo_basics: hasSEOComplete,
+        has_seo_image: hasSEOImage,
+        // Success metric
+        has_sales: salesSummary.total_orders > 0,
+    };
+    const completed = Object.values(checks).filter(Boolean).length;
+    const total = Object.keys(checks).length;
+    let phase;
+    if (!checks.has_description || !checks.has_logo || !checks.has_stripe) {
+        phase = 'setup';
+    }
+    else if (!checks.has_content && !checks.has_products) {
+        phase = 'content';
+    }
+    else if (!checks.has_sales) {
+        phase = 'launch';
+    }
+    else if (salesSummary.total_orders < 10) {
+        phase = 'growth';
+    }
+    else {
+        phase = 'established';
+    }
+    // UX sophistication indicators
+    const user_sophistication = {
+        is_beginner: phase === 'setup' || phase === 'content',
+        is_intermediate: phase === 'launch' || phase === 'growth',
+        is_advanced: phase === 'established',
+        // Show simplified UI if true
+        show_simplified_interface: !checks.has_content && !checks.has_products && !checks.has_settings,
+        // Has explored CMS features
+        has_cms_experience: checks.has_content || counts.pages > 2 || hasSEOComplete,
+        // Comfortable with images (knows how to upload/manage media)
+        has_image_literacy: imageCount >= 2,
+        show_simple_image_ui: imageCount === 0 || imageCount === 1, // Single upload button
+        show_advanced_image_ui: imageCount >= 3, // Gallery, cropping, etc.
+        // Understanding of SEO/metadata (advanced user)
+        understands_seo: hasSEOComplete,
+        // Ready for advanced features
+        show_advanced_features: checks.has_sales && checks.has_settings,
+    };
+    return {
+        checks,
+        completed_count: completed,
+        total_count: total,
+        percentage: Math.round((completed / total) * 100),
+        phase,
+        ready_to_sell: checks.has_stripe && (checks.has_content || checks.has_products),
+        user_sophistication,
+        // Image usage breakdown (for UI decisions)
+        media_usage: {
+            total_images: imageCount,
+            has_logo: !!store?.logo?.id,
+            has_cover: !!store?.cover?.id,
+            has_favicon: !!store?.favicon?.id,
+            has_seo_image: hasSEOImage,
+        },
+        // SEO completeness (for advanced user detection)
+        seo_completeness: {
+            has_title: hasSEOTitle,
+            has_description: hasSEODescription,
+            has_image: hasSEOImage,
+            has_keywords: !!(store?.seo?.metaKeywords),
+            is_complete: hasSEOComplete && hasSEOImage,
+        },
+    };
+}
+/**
+ * Get complete dashboard data in a single call
+ */
+async function getDashboardData(storeId) {
+    const [statsCache, recentOrders, store] = await Promise.all([
+        getCachedOrFreshStoreStats(storeId),
+        getRecentOrders(storeId, 5),
+        strapi.documents('api::store.store').findOne({
+            documentId: storeId,
+            populate: {
+                logo: true,
+                cover: true,
+                favicon: true,
+                settings: true,
+                urls: true,
+                seo: {
+                    populate: {
+                        socialImage: true
+                    }
+                }
+            },
+        }),
+    ]);
+    const contentCounts = statsCache.content;
+    const salesSummary = statsCache.sales_30d;
+    console.log('[DASHBOARD]store', {
+        hasStore: !!store,
+        hasLogo: !!store?.logo,
+        hasCover: !!store?.cover,
+        hasFavicon: !!store?.favicon,
+        hasSEO: !!store?.seo,
+        Logo_structure: store?.logo ? Object.keys(store.Logo) : null,
+    });
+    const onboarding = calculateOnboardingProgress(store, contentCounts, salesSummary);
+    return {
+        store: {
+            documentId: store?.documentId,
+            title: store?.title,
+            slug: store?.slug,
+        },
+        content: contentCounts,
+        sales: salesSummary,
+        recent_orders: recentOrders,
+        onboarding: {
+            phase: onboarding.phase,
+            progress_percentage: onboarding.percentage,
+            completed_checks: onboarding.completed_count,
+            total_checks: onboarding.total_count,
+            ready_to_sell: onboarding.ready_to_sell,
+            status: onboarding.checks,
+            user_sophistication: onboarding.user_sophistication,
+            media_usage: onboarding.media_usage,
+            seo_completeness: onboarding.seo_completeness,
+            stats_cached_at: statsCache.generated_at,
+        },
+        store_metadata: {
+            has_logo: !!store?.logo?.id,
+            has_cover: !!store?.cover?.id,
+            has_favicon: !!store?.favicon?.id,
+            logo_url: store?.logo?.url || null,
+            cover_url: store?.cover?.url || null,
+            favicon_url: store?.favicon?.url || null,
+            store_name: store?.title || '/Untitled/',
+            store_slug: store?.slug,
+        },
+    };
+}
+/**
+ * Get Stripe Connect status for UI badges
+ */
+async function getStripeStatus(storeId) {
+    const store = await strapi.documents('api::store.store').findOne({
+        documentId: storeId
+    });
+    if (!store?.stripe_customer_id) {
+        return {
+            connected: false,
+            status: 'not_connected',
+            message: 'Connect your Stripe account to receive payments'
+        };
+    }
+    try {
+        const { getAccount } = require('../../markket/services/stripe');
+        const account = await getAccount(storeId);
+        return {
+            connected: true,
+            charges_enabled: account?.charges_enabled || false,
+            payouts_enabled: account?.payouts_enabled || false,
+            status: (account?.charges_enabled && account?.payouts_enabled) ? 'active' : 'pending',
+            message: (account?.charges_enabled && account?.payouts_enabled)
+                ? 'Stripe account active'
+                : 'Complete Stripe onboarding to accept payments'
+        };
+    }
+    catch (error) {
+        return {
+            connected: true,
+            status: 'error',
+            message: 'Error fetching Stripe status'
+        };
+    }
+}
+/**
+ * Get recent activity timeline
+ */
+async function getRecentActivity(storeId, limit = 10) {
+    const [recentArticles, recentOrders] = await Promise.all([
+        strapi.documents('api::article.article').findMany({
+            filters: { store: { documentId: storeId } },
+            sort: 'createdAt:desc',
+            limit: 5,
+        }),
+        strapi.documents('api::order.order').findMany({
+            filters: { store: { documentId: storeId } },
+            sort: 'createdAt:desc',
+            limit: 5,
+        }),
+    ]);
+    const activities = [
+        ...recentArticles.map(a => ({
+            type: 'article',
+            id: a.documentId,
+            title: a.title || 'Untitled',
+            timestamp: a.createdAt,
+        })),
+        ...recentOrders.map(o => ({
+            type: 'order',
+            id: o.documentId,
+            amount: o.amount,
+            order_status: o.order_status,
+            timestamp: o.createdAt,
+        })),
+    ];
+    return activities
+        .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+        .slice(0, limit);
+}
+/**
+ * Get quick stats for homepage hero
+ * PUBLIC endpoint - no sensitive sales data
+ * or a page with the correct slug has been created
+ */
+async function getQuickStats(storeId) {
+    const statsCache = await getCachedOrFreshStoreStats(storeId);
+    const counts = statsCache.content;
+    return {
+        total_content: counts.articles + counts.pages + counts.events,
+        total_products: counts.products,
+        has_content: (counts.articles + counts.pages) > 0,
+        has_products: counts.products > 0,
+        has_events: counts.events > 0,
+    };
+}
+/**
+ * Magic slugs that control navigation visibility
+ * Store can create pages with these slugs to enable sections
+ */
+const MAGIC_SLUGS = {
+    about: ['about', 'acerca', 'sobre', 'nosotros'],
+    blog: ['blog', 'articles', 'articulos', 'noticias'],
+    shop: ['products', 'shop', 'tienda', 'catalogo'],
+    events: ['events', 'eventos', 'calendario'],
+    newsletter: ['newsletter', 'subscribe', 'suscribirse'],
+    home: ['home', 'inicio', 'portada'],
+};
+const VISIBILITY_CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes
+/**
+ * Persist computed visibility flags to store_metas (fire-and-forget).
+ */
+async function persistStoreMeta(storeId, flags) {
+    try {
+        const storeMeta = strapi.documents('api::store-meta.store-meta');
+        const existing = await storeMeta.findMany({
+            filters: { store: { documentId: storeId } },
+            limit: 1,
+        });
+        const data = {
+            show_blog: flags.show_blog,
+            show_events: flags.show_events,
+            show_shop: flags.show_shop,
+            show_about: flags.show_about,
+            show_newsletter: flags.show_newsletter,
+            show_home: flags.show_home,
+            has_upcoming_events: flags.has_upcoming_events,
+            has_events: flags.has_events,
+            content_summary: flags.content_summary,
+            magic_pages_detected: flags.magic_pages_detected,
+            settings_overrides: flags.settings_overrides,
+            summary: flags.summary,
+            _debug: flags._debug,
+        };
+        if (existing?.length > 0) {
+            await storeMeta.update({
+                documentId: existing[0].documentId,
+                data: data,
+            });
+        }
+        else {
+            await storeMeta.create({
+                data: { ...data, store: storeId },
+            });
+        }
+    }
+    catch (err) {
+        console.warn('[DASHBOARD] Failed to persist store_meta', { storeId, message: err?.message });
+    }
+}
+/**
+ * Get UI visibility flags for conditional rendering
+ *
+ * Priority system:
+ * 1. Cached store_metas row (if < 30 min old) — fast path, no DB fan-out
+ * 2. Recompute from content + settings, then persist back to store_metas
+ *
+ * Settings overrides (show_* booleans on store-settings.navigation) still take
+ * priority over content-signal fallback during recompute.
+ */
+async function getVisibilityFlags(storeId, accessContext) {
+    console.log('[DASHBOARD] visibility flags', { storeId: storeId.substring(0, 10) + '...' });
+    // --- Fast path: read from store_metas if fresh ---
+    try {
+        const cached = await strapi.documents('api::store-meta.store-meta').findMany({
+            filters: { store: { documentId: storeId } },
+            limit: 1,
+        });
+        const row = cached?.[0];
+        if (row?.summary?.generated_at) {
+            const ageMs = Date.now() - new Date(row.summary.generated_at).getTime();
+            if (ageMs >= 0 && ageMs <= VISIBILITY_CACHE_TTL_MS) {
+                return {
+                    show_blog: row.show_blog,
+                    show_events: row.show_events,
+                    show_shop: row.show_shop,
+                    show_about: row.show_about,
+                    show_newsletter: row.show_newsletter,
+                    show_home: row.show_home,
+                    has_upcoming_events: row.has_upcoming_events,
+                    has_events: row.has_events,
+                    content_summary: row.content_summary,
+                    magic_pages_detected: row.magic_pages_detected,
+                    settings_overrides: row.settings_overrides,
+                    summary: row.summary,
+                    _debug: row._debug,
+                };
+            }
+        }
+    }
+    catch (err) {
+        console.warn('[DASHBOARD] store_meta cache read failed, recomputing', { message: err?.message });
+    }
+    const now = new Date();
+    const twoDaysAgo = new Date(now.getTime() - (2 * 24 * 60 * 60 * 1000));
+    const [counts, store, magicPages, upcomingEvents] = await Promise.all([
+        getContentCounts(storeId),
+        strapi.documents('api::store.store').findOne({
+            documentId: storeId,
+            populate: ['settings', 'settings.navigation'],
+        }),
+        strapi.documents('api::page.page').findMany({
+            filters: {
+                store: { documentId: storeId },
+                active: true,
+                slug: {
+                    $in: Object.values(MAGIC_SLUGS).flat()
+                },
+            },
+            fields: ['slug'],
+        }),
+        strapi.documents('api::event.event').count({
+            filters: {
+                stores: { documentId: storeId },
+                $or: [
+                    {
+                        endDate: { $gte: now.toISOString() }
+                    },
+                    {
+                        $and: [
+                            { startDate: { $gte: twoDaysAgo.toISOString() } }
+                        ]
+                    },
+                ]
+            }
+        }),
+    ]);
+    console.log('[DASHBOARD] Content counts fetched', {
+        articles: counts.articles,
+        products: counts.products,
+        events: counts.events,
+        pages: counts.pages,
+    });
+    const settings = (store?.settings || {});
+    // Prefer the typed navigation component; fall back to legacy meta.navigation JSON
+    const navigationSettings = settings?.navigation || settings?.meta?.navigation || {};
+    console.log('[DASHBOARD] Navigation settings', {
+        hasSettings: !!store?.settings,
+        hasNavigationComponent: !!settings?.navigation,
+        navigationKeys: Object.keys(navigationSettings),
+    });
+    const foundSlugs = new Set(magicPages.map((p) => p.slug?.toLowerCase()).filter(Boolean));
+    console.log('[DASHBOARD] Magic pages found', {
+        totalMagicPages: magicPages.length,
+        slugs: Array.from(foundSlugs),
+    });
+    const hasAboutPage = MAGIC_SLUGS.about.some(slug => foundSlugs.has(slug));
+    const hasBlogPage = MAGIC_SLUGS.blog.some(slug => foundSlugs.has(slug));
+    const hasShopPage = MAGIC_SLUGS.shop.some(slug => foundSlugs.has(slug));
+    const hasEventsPage = MAGIC_SLUGS.events.some(slug => foundSlugs.has(slug));
+    const hasNewsletterPage = MAGIC_SLUGS.newsletter.some(slug => foundSlugs.has(slug));
+    const hasHomePage = MAGIC_SLUGS.home.some(slug => foundSlugs.has(slug));
+    // Helper function - only use setting if it's explicitly a boolean
+    const resolveVisibility = (settingValue, hasMagicPage, hasContent) => {
+        // If setting is explicitly set to true or false, respect it
+        if (typeof settingValue === 'boolean') {
+            console.log('[DASHBOARD] Using explicit setting override', { settingValue });
+            return settingValue;
+        }
+        // Otherwise fall through to magic page or content
+        const result = hasMagicPage || hasContent;
+        console.log('[DASHBOARD] Using fallback logic', { hasMagicPage, hasContent, result });
+        return result;
+    };
+    const show_blog = resolveVisibility(navigationSettings.show_blog, hasBlogPage, counts.articles > 0 || counts.pages > 0 // Show if has articles OR pages
+    );
+    const show_events = resolveVisibility(navigationSettings.show_events, hasEventsPage, counts.events > 0);
+    const show_shop = resolveVisibility(navigationSettings.show_shop, hasShopPage, counts.products > 0);
+    const show_about = resolveVisibility(navigationSettings.show_about, hasAboutPage, counts.pages > 0 // Show if has any pages
+    );
+    const show_newsletter = resolveVisibility(navigationSettings.show_newsletter, hasNewsletterPage, false);
+    const show_home = resolveVisibility(navigationSettings.show_home, hasHomePage, counts.pages > 0 // Show if has any pages
+    );
+    const visibilityBySection = {
+        blog: show_blog,
+        events: show_events,
+        shop: show_shop,
+        about: show_about,
+        newsletter: show_newsletter,
+        home: show_home,
+    };
+    const explicitOverrides = {};
+    for (const key of Object.keys(visibilityBySection)) {
+        const settingKey = `show_${key}`;
+        if (typeof navigationSettings[settingKey] === 'boolean') {
+            explicitOverrides[key] = navigationSettings[settingKey];
+        }
+    }
+    const enabledSections = Object.entries(visibilityBySection)
+        .filter(([, enabled]) => enabled)
+        .map(([section]) => section);
+    const disabledSections = Object.entries(visibilityBySection)
+        .filter(([, enabled]) => !enabled)
+        .map(([section]) => section);
+    const source = Object.keys(explicitOverrides).length > 0 ? 'settings+fallback' : 'fallback';
+    console.log('[DASHBOARD] Final visibility flags', {
+        show_blog,
+        show_events,
+        show_shop,
+        show_about,
+        show_newsletter,
+        show_home,
+    });
+    const canEdit = Boolean(accessContext?.hasAccess || accessContext?.isAdmin || accessContext?.isOwner);
+    const flags = {
+        show_blog,
+        show_events,
+        show_shop,
+        show_about,
+        show_newsletter,
+        show_home,
+        has_upcoming_events: upcomingEvents > 0,
+        has_events: counts.events > 0,
+        permissions: {
+            can_edit: canEdit,
+            can_manage: canEdit,
+            has_access: Boolean(accessContext?.hasAccess),
+            is_admin: Boolean(accessContext?.isAdmin),
+            is_owner: Boolean(accessContext?.isOwner),
+        },
+        content_summary: {
+            articles_count: counts.articles,
+            products_count: counts.products,
+            events_count: counts.events,
+            upcoming_events_count: upcomingEvents,
+            pages_count: counts.pages,
+            total_content_items: counts.articles + counts.pages + counts.events + counts.products,
+        },
+        magic_pages_detected: Array.from(foundSlugs),
+        settings_overrides: Object.keys(navigationSettings).filter(k => k.startsWith('show_')),
+        summary: {
+            source,
+            enabled_sections: enabledSections,
+            disabled_sections: disabledSections,
+            explicit_overrides: explicitOverrides,
+            content_signals: {
+                articles: counts.articles,
+                pages: counts.pages,
+                products: counts.products,
+                events: counts.events,
+                upcoming_events: upcomingEvents,
+            },
+            generated_at: new Date().toISOString(),
+        },
+        // Debug information for troubleshooting
+        _debug: {
+            store_has_settings: !!store?.settings,
+            navigation_settings: navigationSettings,
+            magic_page_checks: {
+                about: hasAboutPage,
+                blog: hasBlogPage,
+                shop: hasShopPage,
+                events: hasEventsPage,
+                newsletter: hasNewsletterPage,
+                home: hasHomePage,
+            },
+            content_checks: {
+                has_articles: counts.articles > 0,
+                has_products: counts.products > 0,
+                has_events: counts.events > 0,
+                has_pages: counts.pages > 0,
+            },
+        },
+    };
+    // Persist computed flags to store_metas (fire-and-forget)
+    void persistStoreMeta(storeId, flags);
+    return flags;
+}

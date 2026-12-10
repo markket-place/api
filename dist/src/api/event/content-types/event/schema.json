@@ -1,0 +1,187 @@
+{
+    "kind": "collectionType",
+    "collectionName": "events",
+    "info": {
+        "singularName": "event",
+        "pluralName": "events",
+        "displayName": "Event",
+        "description": "Content type for AFK & Online events"
+    },
+    "options": {
+        "draftAndPublish": true
+    },
+    "pluginOptions": {
+        "i18n": {
+            "localized": true
+        }
+    },
+    "attributes": {
+        "name": {
+            "pluginOptions": {
+                "i18n": {
+                    "localized": true
+                }
+            },
+            "type": "string",
+            "required": true
+        },
+        "stores": {
+            "type": "relation",
+            "relation": "manyToMany",
+            "target": "api::store.store",
+            "inversedBy": "events"
+        },
+        "usd_price": {
+            "pluginOptions": {
+                "i18n": {
+                    "localized": true
+                }
+            },
+            "default": 0,
+            "type": "decimal"
+        },
+        "startDate": {
+            "type": "datetime"
+        },
+        "endDate": {
+            "type": "datetime"
+        },
+        "timezone": {
+            "type": "string",
+            "default": "America/New_York"
+        },
+        "locations": {
+            "type": "component",
+            "repeatable": true,
+            "pluginOptions": {},
+            "component": "common.address"
+        },
+        "description": {
+            "pluginOptions": {
+                "i18n": {
+                    "localized": true
+                }
+            },
+            "type": "richtext"
+        },
+        "maxCapacity": {
+            "pluginOptions": {
+                "i18n": {
+                    "localized": true
+                }
+            },
+            "type": "integer"
+        },
+        "amountSold": {
+            "pluginOptions": {
+                "i18n": {
+                    "localized": true
+                }
+            },
+            "type": "integer"
+        },
+        "active": {
+            "pluginOptions": {
+                "i18n": {
+                    "localized": true
+                }
+            },
+            "type": "boolean"
+        },
+        "stripe_product_id": {
+            "pluginOptions": {
+                "i18n": {
+                    "localized": true
+                }
+            },
+            "type": "string"
+        },
+        "thumbnail": {
+            "type": "media",
+            "multiple": false,
+            "required": false,
+            "allowedTypes": [
+                "images"
+            ],
+            "pluginOptions": {
+                "i18n": {
+                    "localized": true
+                }
+            }
+        },
+        "slides": {
+            "type": "media",
+            "multiple": true,
+            "required": false,
+            "allowedTypes": [
+                "images"
+            ],
+            "pluginOptions": {
+                "i18n": {
+                    "localized": true
+                }
+            }
+        },
+        "slug": {
+            "pluginOptions": {
+                "i18n": {
+                    "localized": true
+                }
+            },
+            "type": "string",
+            "required": true
+        },
+        "seo": {
+            "type": "component",
+            "repeatable": false,
+            "pluginOptions": {
+                "i18n": {
+                    "localized": true
+                }
+            },
+            "component": "common.seo"
+        },
+        "tag": {
+            "type": "component",
+            "repeatable": true,
+            "pluginOptions": {
+                "i18n": {
+                    "localized": true
+                }
+            },
+            "component": "common.tag"
+        },
+        "prices": {
+            "displayName": "Prices",
+            "type": "component",
+            "repeatable": true,
+            "pluginOptions": {
+                "i18n": {
+                    "localized": true
+                }
+            },
+            "component": "common.prices"
+        },
+        "creator": {
+            "type": "relation",
+            "relation": "oneToOne",
+            "target": "plugin::users-permissions.user"
+        },
+        "rsvps": {
+            "type": "relation",
+            "relation": "oneToMany",
+            "target": "api::rsvp.rsvp",
+            "mappedBy": "event"
+        },
+        "extensions": {
+            "type": "component",
+            "repeatable": true,
+            "pluginOptions": {
+                "i18n": {
+                    "localized": false
+                }
+            },
+            "component": "common.extensions_config"
+        }
+    }
+}

@@ -1,0 +1,112 @@
+{
+    "kind": "collectionType",
+    "collectionName": "orders",
+    "info": {
+        "singularName": "order",
+        "pluralName": "orders",
+        "displayName": "Order",
+        "description": "Customer promises and commitments to a product"
+    },
+    "options": {
+        "draftAndPublish": false
+    },
+    "pluginOptions": {},
+    "attributes": {
+        "store": {
+            "type": "relation",
+            "relation": "oneToOne",
+            "target": "api::store.store"
+        },
+        "amount": {
+            "type": "decimal"
+        },
+        "currency": {
+            "type": "string"
+        },
+        "order_status": {
+            "type": "enumeration",
+            "enum": [
+                "open",
+                "pending",
+                "paid",
+                "complete",
+                "refunded",
+                "shipped",
+                "invalid",
+                "suspicious",
+                "refuted"
+            ]
+        },
+        "stripe_payment_id": {
+            "type": "string"
+        },
+        "shipping_address": {
+            "type": "component",
+            "repeatable": false,
+            "component": "common.address"
+        },
+        "billing_type": {
+            "type": "enumeration",
+            "enum": [
+                "one_time",
+                "recurring"
+            ],
+            "default": "one_time"
+        },
+        "billing_interval": {
+            "type": "enumeration",
+            "enum": [
+                "day",
+                "week",
+                "month",
+                "year"
+            ]
+        },
+        "billing_interval_count": {
+            "type": "integer",
+            "default": 0
+        },
+        "details": {
+            "displayName": "Product Snapshot",
+            "type": "component",
+            "repeatable": true,
+            "component": "common.product-snapshot"
+        },
+        "uuid": {
+            "type": "uid",
+            "required": true
+        },
+        "buyer": {
+            "type": "relation",
+            "relation": "oneToOne",
+            "target": "plugin::users-permissions.user"
+        },
+        "payment_attempts": {
+            "label": "Payment Attempts",
+            "type": "component",
+            "repeatable": true,
+            "component": "common.payment-attempts"
+        },
+        "shipments": {
+            "type": "relation",
+            "relation": "oneToMany",
+            "target": "api::shipment.shipment",
+            "mappedBy": "order"
+        },
+        "inbox_messages": {
+            "type": "relation",
+            "relation": "oneToMany",
+            "target": "api::inbox.inbox",
+            "mappedBy": "order"
+        },
+        "extra": {
+            "type": "json",
+            "default": {}
+        },
+        "extensions": {
+            "type": "component",
+            "repeatable": true,
+            "component": "common.extensions_config"
+        }
+    }
+}

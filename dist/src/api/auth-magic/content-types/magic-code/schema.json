@@ -1,0 +1,93 @@
+{
+    "kind": "collectionType",
+    "collectionName": "magic_codes",
+    "info": {
+        "singularName": "magic-code",
+        "pluralName": "magic-codes",
+        "displayName": "Magic Code"
+    },
+    "options": {
+        "draftAndPublish": false
+    },
+    "attributes": {
+        "email": {
+            "type": "email"
+        },
+        "phone": {
+            "type": "string"
+        },
+        "code": {
+            "type": "string",
+            "required": true
+        },
+        "purpose": {
+            "type": "enumeration",
+            "enum": [
+                "auth_login",
+                "subscribe_confirm",
+                "unsubscribe",
+                "store_invite"
+            ],
+            "default": "auth_login"
+        },
+        "meta": {
+            "type": "json"
+        },
+        "expiresAt": {
+            "type": "datetime",
+            "required": true
+        },
+        "used": {
+            "type": "boolean",
+            "default": false
+        },
+        "reusable": {
+            "type": "boolean",
+            "default": false
+        },
+        "usedAt": {
+            "type": "datetime"
+        },
+        "useCount": {
+            "type": "integer",
+            "default": 0
+        },
+        "maxUses": {
+            "type": "integer",
+            "default": 1
+        },
+        "attempts": {
+            "type": "integer",
+            "default": 0
+        },
+        "maxAttempts": {
+            "type": "integer",
+            "default": 3
+        },
+        "channel": {
+            "type": "enumeration",
+            "enum": [
+                "email",
+                "sms",
+                "whatsapp"
+            ],
+            "default": "email"
+        },
+        "shortner": {
+            "type": "relation",
+            "relation": "oneToOne",
+            "target": "api::shortner.shortner"
+        },
+        "store": {
+            "type": "relation",
+            "relation": "manyToOne",
+            "target": "api::store.store"
+        },
+        "ipAddress": {
+            "type": "string"
+        },
+        "userAgent": {
+            "type": "text"
+        }
+    }
+}

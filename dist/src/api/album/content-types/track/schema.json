@@ -1,0 +1,82 @@
+{
+    "kind": "collectionType",
+    "collectionName": "track",
+    "info": {
+        "singularName": "track",
+        "pluralName": "tracks",
+        "displayName": "Album Track"
+    },
+    "options": {
+        "draftAndPublish": true
+    },
+    "pluginOptions": {
+        "i18n": {
+            "localized": true
+        }
+    },
+    "attributes": {
+        "title": {
+            "type": "string",
+            "required": true,
+            "pluginOptions": {
+                "i18n": {
+                    "localized": true
+                }
+            }
+        },
+        "slug": {
+            "type": "string"
+        },
+        "description": {
+            "type": "text",
+            "pluginOptions": {
+                "i18n": {
+                    "localized": true
+                }
+            }
+        },
+        "content": {
+            "type": "blocks",
+            "pluginOptions": {
+                "i18n": {
+                    "localized": true
+                }
+            }
+        },
+        "seo": {
+            "type": "component",
+            "component": "common.seo"
+        },
+        "urls": {
+            "displayName": "Urls",
+            "type": "component",
+            "repeatable": true,
+            "pluginOptions": {
+                "i18n": {
+                    "localized": true
+                }
+            },
+            "component": "common.urls"
+        },
+        "media": {
+            "type": "media",
+            "multiple": true
+        },
+        "albums": {
+            "type": "relation",
+            "relation": "manyToMany",
+            "target": "api::album.album",
+            "mappedBy": "tracks"
+        },
+        "store": {
+            "type": "relation",
+            "relation": "manyToOne",
+            "target": "api::store.store"
+        },
+        "owner": {
+            "type": "relation",
+            "relation": "oneToOne",
+            "target": "plugin::users-permissions.user"
+        }
+    }
+}

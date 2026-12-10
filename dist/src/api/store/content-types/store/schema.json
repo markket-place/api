@@ -1,0 +1,249 @@
+{
+    "kind": "collectionType",
+    "collectionName": "stores",
+    "info": {
+        "singularName": "store",
+        "pluralName": "stores",
+        "displayName": "Store",
+        "description": ""
+    },
+    "options": {
+        "draftAndPublish": true
+    },
+    "pluginOptions": {
+        "i18n": {
+            "localized": true
+        }
+    },
+    "attributes": {
+        "title": {
+            "pluginOptions": {
+                "i18n": {
+                    "localized": true
+                }
+            },
+            "type": "string",
+            "required": true
+        },
+        "slug": {
+            "pluginOptions": {
+                "i18n": {
+                    "localized": true
+                }
+            },
+            "type": "string",
+            "unique": true,
+            "required": true
+        },
+        "active": {
+            "pluginOptions": {
+                "i18n": {
+                    "localized": true
+                }
+            },
+            "type": "boolean",
+            "default": false
+        },
+        "admin_users": {
+            "type": "relation",
+            "relation": "oneToMany",
+            "target": "admin::user"
+        },
+        "description": {
+            "pluginOptions": {
+                "i18n": {
+                    "localized": true
+                }
+            },
+            "type": "richtext"
+        },
+        "logo": {
+            "type": "media",
+            "multiple": false,
+            "required": false,
+            "allowedTypes": [
+                "images",
+                "files",
+                "videos",
+                "audios"
+            ],
+            "pluginOptions": {
+                "i18n": {
+                    "localized": true
+                }
+            }
+        },
+        "cover": {
+            "type": "media",
+            "multiple": false,
+            "required": false,
+            "allowedTypes": [
+                "images"
+            ],
+            "pluginOptions": {
+                "i18n": {
+                    "localized": true
+                }
+            }
+        },
+        "slides": {
+            "type": "media",
+            "multiple": true,
+            "required": false,
+            "allowedTypes": [
+                "images",
+                "files",
+                "videos",
+                "audios"
+            ],
+            "pluginOptions": {
+                "i18n": {
+                    "localized": true
+                }
+            }
+        },
+        "addresses": {
+            "type": "component",
+            "repeatable": true,
+            "pluginOptions": {
+                "i18n": {
+                    "localized": true
+                }
+            },
+            "component": "common.address"
+        },
+        "favicon": {
+            "type": "media",
+            "multiple": false,
+            "required": false,
+            "allowedTypes": [
+                "images",
+                "files",
+                "videos",
+                "audios"
+            ],
+            "pluginOptions": {
+                "i18n": {
+                    "localized": true
+                }
+            }
+        },
+        "urls": {
+            "displayName": "URLS",
+            "type": "component",
+            "repeatable": true,
+            "pluginOptions": {
+                "i18n": {
+                    "localized": true
+                }
+            },
+            "component": "common.urls"
+        },
+        "stripe_customer_id": {
+            "pluginOptions": {
+                "i18n": {
+                    "localized": true
+                }
+            },
+            "type": "string"
+        },
+        "uuid": {
+            "pluginOptions": {
+                "i18n": {
+                    "localized": true
+                }
+            },
+            "type": "uid"
+        },
+        "seo": {
+            "type": "component",
+            "repeatable": false,
+            "pluginOptions": {
+                "i18n": {
+                    "localized": true
+                }
+            },
+            "component": "common.seo"
+        },
+        "users": {
+            "type": "relation",
+            "relation": "manyToMany",
+            "target": "plugin::users-permissions.user",
+            "inversedBy": "stores"
+        },
+        "owner": {
+            "type": "relation",
+            "relation": "manyToOne",
+            "target": "plugin::users-permissions.user",
+            "inversedBy": "owned_stores"
+        },
+        "memberships": {
+            "type": "relation",
+            "relation": "oneToMany",
+            "target": "api::store-membership.store-membership",
+            "mappedBy": "store"
+        },
+        "settings": {
+            "type": "relation",
+            "relation": "oneToOne",
+            "target": "api::store.store-setting",
+            "inversedBy": "store"
+        },
+        "subscribers": {
+            "type": "relation",
+            "relation": "manyToMany",
+            "target": "api::subscriber.subscriber",
+            "mappedBy": "stores"
+        },
+        "products": {
+            "type": "relation",
+            "relation": "manyToMany",
+            "target": "api::product.product",
+            "mappedBy": "stores"
+        },
+        "events": {
+            "type": "relation",
+            "relation": "manyToMany",
+            "target": "api::event.event",
+            "mappedBy": "stores"
+        },
+        "widgets": {
+            "type": "relation",
+            "relation": "oneToMany",
+            "target": "api::widget.widget",
+            "mappedBy": "store"
+        },
+        "extensions": {
+            "type": "component",
+            "repeatable": true,
+            "pluginOptions": {
+                "i18n": {
+                    "localized": false
+                }
+            },
+            "component": "common.extensions_config"
+        },
+        "referred": {
+            "type": "relation",
+            "relation": "oneToMany",
+            "target": "api::store.store",
+            "mappedBy": "referred_by_store"
+        },
+        "referred_by_store": {
+            "type": "relation",
+            "relation": "manyToOne",
+            "target": "api::store.store",
+            "inversedBy": "referred"
+        },
+        "is_headless": {
+            "type": "boolean",
+            "default": false
+        },
+        "meta": {
+            "type": "relation",
+            "relation": "oneToOne",
+            "target": "api::store-meta.store-meta",
+            "mappedBy": "store"
+        }
+    }
+}
