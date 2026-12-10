@@ -1466,6 +1466,7 @@ export default {
           adviceLine,
         });
 
+        /** @TODO : new email router  */
         sendWelcomeEmail({
           credentials: { use_default: true, api_key: '' },
           toEmail: user.email,
