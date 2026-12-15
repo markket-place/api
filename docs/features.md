@@ -25,15 +25,18 @@
 - [ ] api: process inbout markket.place
 - [ ] api: forward email to store owner / notify them, so they could reply directly from their inbox - iphone when ready
 - [ ] api: receive form data and send an email to store owner
-- [ ] api: endpoint to inbox store, in order details screen
-- [ ] api: endpoint to view inbox, in order details screen
 - [ ] api: order notifies store.user.email or store.notifications_email
 - [ ] api: hotfix: details.product not relating
 
+### v0.11.0
 
+- [ ] api: transactional email design template, streamlined, typographic, serious, pretty, greys and black
+- [ ] api: hotfix, store created email failing
+- [ ] api: save shipping, tracking information, endpoint
 - [ ] api: notify buyer of order change
-- [ ] tienda: notify of shipment tracking change
-- [ ] api: store created email failing
+- [ ] api: inbox, notify user of message
+- [ ] api: endpoint to inbox store, in order details screen
+- [ ] api: endpoint to view inbox, in order details screen
 
 ### v.0.10.0
 
