@@ -117,7 +117,7 @@ export const CONTENT_TYPES: Record<string, ContentTypeConfig> = {
       'name', 'description', 'usd_price', 'startDate', 'endDate', 'maxCapacity',
       'active', 'thumbnail', 'slides', 'seo', 'tag', 'prices', 'keywords', 'description', 'timezone', 'locations'
     ],
-    readOnlyFields: ['stripe_product_id', 'slug', 'amountSold'],
+    readOnlyFields: ['stripe_product_id', 'slug', 'amount_sold'],
     autoSetCreator: 'creator',
     defaultPopulate: ['thumbnail', 'slides', 'seo', 'seo.socialImage', 'tag', 'prices', 'stores', 'creator', 'locations'],
     mediaFields: ['thumbnail', 'slides'],

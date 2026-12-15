@@ -32,11 +32,6 @@
       "inversedBy": "events"
     },
     "usd_price": {
-      "pluginOptions": {
-        "i18n": {
-          "localized": true
-        }
-      },
       "default": 0,
       "type": "decimal"
     },
@@ -65,19 +60,9 @@
       "type": "richtext"
     },
     "maxCapacity": {
-      "pluginOptions": {
-        "i18n": {
-          "localized": true
-        }
-      },
       "type": "integer"
     },
-    "amountSold": {
-      "pluginOptions": {
-        "i18n": {
-          "localized": true
-        }
-      },
+    "amount_sold": {
       "type": "integer"
     },
     "active": {
@@ -144,22 +129,11 @@
     "tag": {
       "type": "component",
       "repeatable": true,
-      "pluginOptions": {
-        "i18n": {
-          "localized": true
-        }
-      },
       "component": "common.tag"
     },
     "prices": {
-      "displayName": "Prices",
       "type": "component",
       "repeatable": true,
-      "pluginOptions": {
-        "i18n": {
-          "localized": true
-        }
-      },
       "component": "common.prices"
     },
     "creator": {

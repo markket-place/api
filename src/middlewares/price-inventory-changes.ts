@@ -182,7 +182,7 @@ export function registerMiddleware({ strapi }: { strapi: any }) {
                         console.warn('[order.middleware][async]:warn:[inventory.low]', { productId, matchedPriceIndex, newInventory });
                       }
                     } else {
-                      // If inventory is not tracked, do NOT increment amountSold here
+                      // If inventory is not tracked, do NOT increment amount_sold here
                       // (only count soldQty for items with matching price AND numeric inventory)
                     }
                   }
@@ -231,43 +231,43 @@ export function registerMiddleware({ strapi }: { strapi: any }) {
                 }
               }
 
-              // Update amountSold for each product only based on matched+processed price items
+              // Update amount_sold for each product only based on matched+processed price items
               for (const [productId, soldQty] of Object.entries(productSoldMap)) {
                 try {
                   // read -> compute -> write
                   const prod = await strapi.documents('api::product.product').findOne({ documentId: productId });
-                  const prev = prod && typeof prod.amountSold === 'number' ? prod.amountSold : 0;
+                  const prev = prod && typeof prod.amount_sold === 'number' ? prod.amount_sold : 0;
                   const next = prev + soldQty;
 
                   const updateAmountResp = await strapi.documents('api::product.product').update({
                     documentId: productId,
-                    data: { amountSold: next }
+                    data: { amount_sold: next }
                   });
-                  console.log('[order.middleware][async]:info:[amountSold.update_response]', {
+                  console.log('[order.middleware][async]:info:[amount_sold.update_response]', {
                     productId,
                     updatedDocumentId: updateAmountResp?.documentId || updateAmountResp?.id
                   });
 
                   try {
                     await strapi.documents('api::product.product').publish({ documentId: productId });
-                    console.log('[order.middleware][async]:info:[amountSold.published]', { productId });
+                    console.log('[order.middleware][async]:info:[amount_sold.published]', { productId });
                   } catch (pubErr) {
-                    console.warn('[order.middleware][async]:warn:[amountSold.publish_failed]', { productId, error: pubErr?.message });
+                    console.warn('[order.middleware][async]:warn:[amount_sold.publish_failed]', { productId, error: pubErr?.message });
                   }
 
                   // VERIFY persisted value
                   try {
                     const verifyProd = await strapi.documents('api::product.product').findOne({ documentId: productId });
-                    console.log('[order.middleware][async]:info:[amountSold.verify]', {
+                    console.log('[order.middleware][async]:info:[amount_sold.verify]', {
                       productId,
-                      persistedAmountSold: verifyProd?.amountSold
+                      persistedAmountSold: verifyProd?.amount_sold
                     });
                     (ctx as any)._processedAny = true;
                   } catch (vErr) {
-                    console.warn('[order.middleware][async]:warn:[amountSold.verify_failed]', { productId, error: vErr?.message });
+                    console.warn('[order.middleware][async]:warn:[amount_sold.verify_failed]', { productId, error: vErr?.message });
                   }
                 } catch (err) {
-                  console.error('[order.middleware][async]:error:[amountSold.processing]', { productId: (productId as string), error: err?.message });
+                  console.error('[order.middleware][async]:error:[amount_sold.processing]', { productId: (productId as string), error: err?.message });
                 }
               }
 
