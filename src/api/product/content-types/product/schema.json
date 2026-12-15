@@ -52,7 +52,7 @@
     "quantity": {
       "type": "integer"
     },
-    "active": {
+    "is_active": {
       "type": "boolean"
     },
     "attributes": {

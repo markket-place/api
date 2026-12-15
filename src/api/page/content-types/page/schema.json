@@ -33,7 +33,7 @@
       },
       "type": "blocks"
     },
-    "active": {
+    "is_active": {
       "pluginOptions": {
         "i18n": {
           "localized": true

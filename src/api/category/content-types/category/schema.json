@@ -51,7 +51,7 @@
     "description": {
       "type": "string"
     },
-    "active": {
+    "is_active": {
       "type": "boolean",
       "default": true
     }

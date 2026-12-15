@@ -16,25 +16,33 @@
 - [ ] extensions: publish markket strapi commerce extensions (strapi to markket create_links, webhooks, etc)
 - [ ] admin: api_keys for devs
 - [ ] api: redo webhook reactions to stripe, https://community.strapi.io/marketplace/strapi-5-plugin-for-stripe
-- [ ] api: store created email failing
 
 ## 2026
 
 - [ ] config: clean up general config objects, urls, colors
 - [ ] api: whatsapp bot new number
 - [ ] tienda: inbox: order creates a thread with the buyer and seller
-- [ ] tienda: notify of shipment tracking change
-- [ ] api: notify buyer of order change
 - [ ] api: process inbout markket.place
 - [ ] api: forward email to store owner / notify them, so they could reply directly from their inbox - iphone when ready
 - [ ] api: receive form data and send an email to store owner
-
 - [ ] api: endpoint to inbox store, in order details screen
 - [ ] api: endpoint to view inbox, in order details screen
 - [ ] api: order notifies store.user.email or store.notifications_email
-- [ ] api: activate open router
 - [ ] api: hotfix: details.product not relating
+
+
 - [ ] api: notify buyer of order change
+- [ ] tienda: notify of shipment tracking change
+- [ ] api: store created email failing
+
+### v.0.10.0
+
+- [x] api: fixed schema attrs in product, events
+- [ ] api: create stripe_link by order_id respects inventory, shipping options
+- [ ] api: webhook stripe, reduces inventory, amount_sold
+- [ ] api: email notification purchase includes attachments (zoho SMTP email send)
+- [ ] api: recall order_id displays all details
+- [x] api: activate open router
 
 ### v.0.9.32
 

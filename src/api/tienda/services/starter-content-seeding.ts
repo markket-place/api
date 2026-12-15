@@ -269,7 +269,7 @@ export async function upsertStarterPagesForStore(strapiInstance: any, params: {
         locale: defaultLocale,
         data: {
           title: template.title,
-          active: true,
+          is_active: true,
           seo: template.seo,
           content: template.content,
         } as any,
@@ -289,7 +289,7 @@ export async function upsertStarterPagesForStore(strapiInstance: any, params: {
       data: {
         title: template.title,
         slug: template.slug,
-        active: true,
+        is_active: true,
         store: storeDocumentId,
         owner: ownerId,
         seo: template.seo,

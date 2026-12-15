@@ -49,7 +49,7 @@ async function resolveSendGridApiKey(strapi: any, storeDocumentId: string): Prom
     });
 
     const sgExt = (store?.extensions || []).find(
-      (e: any) => e?.active && typeof e?.credentials?.api_key === 'string' && String(e?.key || '').includes('sendgrid')
+      (e: any) => e?.is_active && typeof e?.credentials?.api_key === 'string' && String(e?.key || '').includes('sendgrid')
     );
 
     if (sgExt?.credentials?.api_key) {

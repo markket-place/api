@@ -65,7 +65,7 @@
     "amount_sold": {
       "type": "integer"
     },
-    "active": {
+    "is_active": {
       "pluginOptions": {
         "i18n": {
           "localized": true

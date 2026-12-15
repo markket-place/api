@@ -27,7 +27,7 @@ V0.8.0 introduces normalization of attribute names from PascalCase to camelCase 
 ## Page Schema Changes
 - `Title` → `title`
 - `Content` → `content`
-- `Active` → `active`
+- `Active` → `is_active`
 - `SEO` → `seo`
 
 ## Inbox Schema Changes

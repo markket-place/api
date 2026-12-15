@@ -1,4 +1,3 @@
-import Stripe from 'stripe';
 import type { Stripe as StripeClient } from 'stripe';
 import { getStripeClient } from './stripe';
 
@@ -14,8 +13,8 @@ export async function syncPricesWithStripe(product: any): Promise<void> {
     return;
   }
 
-  console.log('[STRIPE_PRICE_SERVICE] Syncing prices with Stripe');
-  console.log('[STRIPE_PRICE_SERVICE] Product prices array:', JSON.stringify(product.prices, null, 2));
+  console.log('[stripe.price.service] Syncing prices with Stripe');
+  console.log('[stripe.price.service] Product prices array:', JSON.stringify(product.prices, null, 2));
 
   const createdPrices = [];
   const skippedPrices = [];
@@ -27,12 +26,12 @@ export async function syncPricesWithStripe(product: any): Promise<void> {
     if (!price.currency || typeof price.currency !== 'string' || price.currency.trim() === '') missingFields.push('currency');
 
     if (missingFields.length > 0) {
-      console.warn(`[STRIPE_PRICE_SERVICE] Skipping price ${i + 1}: missing or invalid fields [${missingFields.join(', ')}]`, price);
+      console.warn(`[stripe.price.service] Skipping price ${i + 1}: missing or invalid fields [${missingFields.join(', ')}]`, price);
       skippedPrices.push({ index: i, reason: `Missing fields: ${missingFields.join(', ')}`, price });
       continue;
     }
 
-    console.log(`[STRIPE_PRICE_SERVICE] Processing price ${i + 1}:`, {
+    console.log(`[stripe.price.service] Processing price ${i + 1}:`, {
       name: price.name,
       price: price.price,
       stripe_id: price.stripe_id,
@@ -41,7 +40,7 @@ export async function syncPricesWithStripe(product: any): Promise<void> {
 
     // Safety check: don't process if this looks like incomplete data
     if (price.stripe_id && !price.name && price.price === 0) {
-      console.log(`[STRIPE_PRICE_SERVICE] Skipping price ${i + 1}: appears to be incomplete data`);
+      console.log(`[stripe.price.service] Skipping price ${i + 1}: appears to be incomplete data`);
       skippedPrices.push({ index: i, reason: 'Incomplete data', price });
       continue;
     }
@@ -52,15 +51,15 @@ export async function syncPricesWithStripe(product: any): Promise<void> {
     if (!price.stripe_id) {
       // No Stripe price exists, create new one
       needsNewPrice = true;
-      console.log(`[STRIPE_PRICE_SERVICE] Creating new Stripe price: ${price.Name || 'Price ' + (i + 1)}`);
+      console.log(`[stripe.price.service] Creating new Stripe price: ${price.Name || 'Price ' + (i + 1)}`);
     } else {
       // Check if price value has changed by comparing with existing Stripe price
-      console.log(`[STRIPE_PRICE_SERVICE] Checking existing price ${price.stripe_id} for changes...`);
+      console.log(`[stripe.price.service] Checking existing price ${price.stripe_id} for changes...`);
       try {
         const existingPrice = await stripeClient.prices.retrieve(price.stripe_id);
         const currentAmount = Math.round(Number(price.Price) * 100);
 
-        console.log(`[STRIPE_PRICE_SERVICE] Price comparison:`, {
+        console.log(`[stripe.price.service] Price comparison:`, {
           existing: existingPrice.unit_amount,
           current: currentAmount,
           changed: existingPrice.unit_amount !== currentAmount
@@ -69,14 +68,14 @@ export async function syncPricesWithStripe(product: any): Promise<void> {
         if (existingPrice.unit_amount !== currentAmount) {
           needsNewPrice = true;
           oldPriceId = price.stripe_id;
-          console.log(`[STRIPE_PRICE_SERVICE] Price value changed (${existingPrice.unit_amount} -> ${currentAmount}), creating new price: ${price.Name || 'Price ' + (i + 1)}`);
+          console.log(`[stripe.price.service] Price value changed (${existingPrice.unit_amount} -> ${currentAmount}), creating new price: ${price.Name || 'Price ' + (i + 1)}`);
         } else {
-          console.log(`[STRIPE_PRICE_SERVICE] Price unchanged, skipping: ${price.Name || 'Price ' + (i + 1)}`);
+          console.log(`[stripe.price.service] Price unchanged, skipping: ${price.Name || 'Price ' + (i + 1)}`);
           skippedPrices.push({ index: i, reason: 'Price unchanged', price });
         }
       } catch (error) {
         // If we can't retrieve the existing price, create a new one
-        console.warn(`[STRIPE_PRICE_SERVICE] Could not retrieve existing price ${price.stripe_id}, creating new one:`, error.message);
+        console.warn(`[stripe.price.service] Could not retrieve existing price ${price.stripe_id}, creating new one:`, error.message);
         needsNewPrice = true;
         oldPriceId = price.stripe_id;
       }
@@ -112,39 +111,39 @@ export async function syncPricesWithStripe(product: any): Promise<void> {
         // Digital products - electronically supplied services
         priceData.tax_behavior = 'exclusive';
         // Stripe will auto-detect as electronically supplied
-        console.log(`[STRIPE_PRICE_SERVICE] Configuring price for digital product (electronically supplied)`);
+        console.log(`[stripe.price.service] Configuring price for digital product (electronically supplied)`);
       } else {
         // Physical products - explicitly configure as tangible goods
         priceData.tax_behavior = 'exclusive';
-        console.log(`[STRIPE_PRICE_SERVICE] Configuring price for physical product (tangible goods)`);
+        console.log(`[stripe.price.service] Configuring price for physical product (tangible goods)`);
       }
 
       try {
         const stripePrice = await stripeClient.prices.create(priceData);
-        console.log('[STRIPE_PRICE_SERVICE] Price created successfully:', stripePrice.id);
+        console.log('[stripe.price.service] Price created successfully:', stripePrice.id);
         createdPrices.push({ index: i, stripeId: stripePrice.id, price });
 
-        // Archive the old price if it exists
+        // Archive the old price in Stripe
         if (oldPriceId) {
           try {
             await stripeClient.prices.update(oldPriceId, { active: false });
-            console.log('[STRIPE_PRICE_SERVICE] Archived old price:', oldPriceId);
+            console.log('[stripe.price.service] Archived old price:', oldPriceId);
           } catch (archiveError) {
-            console.warn('[STRIPE_PRICE_SERVICE] Could not archive old price:', archiveError.message);
+            console.warn('[stripe.price.service] Could not archive old price:', archiveError.message);
           }
         }
 
         product.prices[i].stripe_id = stripePrice.id;
 
       } catch (error) {
-        console.error('[STRIPE_PRICE_SERVICE] Failed to create price:', error);
+        console.error('[stripe.price.service] Failed to create price:', error);
         skippedPrices.push({ index: i, reason: 'Stripe error', error, price });
       }
     }
   }
 
   // Summary log
-  console.log('[STRIPE_PRICE_SERVICE] Price sync summary:');
+  console.log('[stripe.price.service] Price sync summary:');
   if (createdPrices.length > 0) {
     console.log('  Created prices:', createdPrices.map(p => ({ index: p.index, stripeId: p.stripeId, name: p.price.Name, price: p.price.Price })));
   }

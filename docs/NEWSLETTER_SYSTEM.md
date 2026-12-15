@@ -138,7 +138,7 @@ Use these content types and attributes as the source of truth for phase-1 implem
 	- `unsubscribe_settings`
 	- `last_synced_at`
 	- `sync_status`
-	- `active`
+	- `is_active`
 
 - `api::subscriber.subscriber-list-membership`
 	- `subscriber`

@@ -32,7 +32,7 @@
       "type": "string",
       "required": false
     },
-    "active": {
+    "is_active": {
       "type": "boolean",
       "default": true
     },

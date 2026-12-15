@@ -35,7 +35,7 @@ export async function createStripeProduct(product: any): Promise<string | null> 
   const productData: StripeProductCreateParams = {
     name: product.name,
     description: product.description ? stripsMarkdown(product.description) : undefined,
-    active: product.active !== false,
+    active: product.is_active !== false,
     metadata: {
       strapiId: product.documentId || product.id || '',
       slug: product.slug || '',
