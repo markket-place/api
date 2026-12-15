@@ -38,10 +38,10 @@
 ### v.0.10.0
 
 - [x] api: fixed schema attrs in product, events
-- [ ] api: create stripe_link by order_id respects inventory, shipping options
-- [ ] api: webhook stripe, reduces inventory, amount_sold
-- [ ] api: email notification purchase includes attachments (zoho SMTP email send)
-- [ ] api: recall order_id displays all details
+- [x] api: create stripe_link by order_id respects inventory, shipping options
+- [x] api: webhook stripe, reduces inventory, amount_sold
+- [x] api: email notification purchase includes attachments (zoho SMTP email send)
+- [x] api: recall order_id displays all details
 - [x] api: activate open router
 
 ### v.0.9.32
