@@ -2,6 +2,7 @@
  * order stripe controller
  */
 import Stripe from 'stripe';
+import { checkAvailability } from '../../../services/inventory';
 
 const stripeClient = new Stripe(process.env.STRIPE_SECRET_KEY || '', {
   apiVersion: '2025-02-24.acacia' as Stripe.LatestApiVersion,
@@ -158,7 +159,7 @@ export default ({ strapi }: { strapi: any }) => ({
         details: {
           populate: {
             product: {
-              populate: ['extensions'],
+              populate: ['extensions', 'prices'],
             },
           },
         },
@@ -180,6 +181,30 @@ export default ({ strapi }: { strapi: any }) => ({
       const details = Array.isArray(order.details) ? order.details : [];
       if (details.length === 0) {
         return ctx.badRequest('Order has no items in details');
+      }
+
+      // Block checkout when stock, availability, or shipping rules fail.
+      // `ui_message` is buyer-facing copy the UI can render directly.
+      const availability = checkAvailability({
+        items: details,
+        shippingCountry:
+          (order.shipping_address as Record<string, any> | null)?.country ?? null,
+      });
+
+      if (!availability.ok) {
+        strapi.log.warn('[order.stripe.createLink] availability blocked', {
+          orderUuid: order.uuid,
+          issues: availability.issues.map((issue) => issue.code),
+        });
+
+        return ctx.badRequest('Failed to create checkout link', {
+          error: {
+            code: 'AVAILABILITY_CHECK_FAILED',
+            details: {
+              issues: availability.issues,
+            },
+          },
+        });
       }
 
       const currency = (order.currency || 'usd').toLowerCase();
