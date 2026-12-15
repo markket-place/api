@@ -10,6 +10,7 @@
 import { deferredFeeRetrieval } from './stripe-fees-retriever';
 import { sendOrderNotification, notifyStoreOfPurchase } from './notification';
 import { getStripeClient } from './stripe';
+import { applyOrderInventory } from '../../../services/inventory-apply';
 
 interface CheckoutSessionData {
   paymentIntent: string;
@@ -456,6 +457,11 @@ export async function handleCheckoutSessionCompleted(
   if (!order) {
     return order;
   }
+
+  // Decrement tracked stock and count amount_sold. Idempotent — the order
+  // middleware shares the same `extra.inventory_decremented` claim, so a
+  // purchase is applied exactly once no matter which path lands first.
+  await applyOrderInventory(strapi, order.documentId);
 
   // Schedule deferred fee retrieval if needed
   if (sessionData.paymentIntent && !actualStripeFees) {
