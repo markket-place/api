@@ -2616,7 +2616,7 @@ export default {
           name: event.Name,
           startDate: event.startDate,
           endDate: event.endDate,
-          active: event.active,
+          is_active: event.is_active,
         },
         data: (items || []).map((item: any) => ({
           documentId: item.documentId,
@@ -3221,7 +3221,7 @@ export default {
         filters: {
           store: { documentId: store.documentId },
           user: { id: invitedUser.id },
-          status: 'active',
+          membership_status: 'active',
         } as any,
         limit: 1,
       }) as any[]
