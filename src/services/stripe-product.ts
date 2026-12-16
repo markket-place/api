@@ -30,7 +30,7 @@ export async function createStripeProduct(product: any): Promise<string | null> 
 
   // Determine if this is a digital product
   const isDigitalProduct = product.name.toLowerCase().includes('digital');
-  console.log(`[STRIPE_PRODUCT_SERVICE] Product type detected: ${isDigitalProduct ? 'Digital' : 'Physical'} (based on name: "${product.Name}")`);
+  console.log(`[STRIPE_PRODUCT_SERVICE] Product type detected: ${isDigitalProduct ? 'Digital' : 'Physical'} (based on name: "${product.name}")`);
 
   const productData: StripeProductCreateParams = {
     name: product.name,
@@ -96,7 +96,7 @@ export async function createStripeProduct(product: any): Promise<string | null> 
     const stripeProduct = await stripeClient.products.create(productData);
     console.log('[STRIPE_PRODUCT_SERVICE] Stripe product created successfully', {
       stripeProductId: stripeProduct.id,
-      productName: product.Name,
+      productName: product.name,
     });
     return stripeProduct.id;
   } catch (error) {
@@ -122,17 +122,17 @@ export async function updateStripeProductMetadata(product: any): Promise<void> {
     let needsUpdate = false;
 
     // Check if name changed
-    if (product.Name && product.Name !== existingProduct.name) {
-      updateData.name = product.Name;
+    if (product.name && product.name !== existingProduct.name) {
+      updateData.name = product.name;
       needsUpdate = true;
 
       console.log('[STRIPE_PRODUCT_SERVICE] Product name changed:', {
         old: existingProduct.name,
-        new: product.Name
+        new: product.name
       });
     }
 
-    const newDescription = product.Description ? stripsMarkdown(product.Description) : '';
+    const newDescription = product.description ? stripsMarkdown(product.description) : '';
     const oldDescription = existingProduct.description || '';
 
     if (newDescription !== oldDescription) {

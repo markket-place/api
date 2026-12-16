@@ -20,13 +20,13 @@
 - Verify store ownership or relations of content before performing user actions
 
 4. Keep implementation simple.
-- Put shared logic in `src/services/*.ts`.
-- Keep controllers/routers thin.
-- Extend existing patterns before adding abstractions.
+- Put shared logic in `src/services/*.ts`
+- Keep controllers/routers thin
+- Extend existing patterns before adding abstractions
 
 5. Third party services being used
 - Stripe manages payments, payouts, KYC
-- Sendgrid manages inbound and outboud emails as well as newsletters
+- Zoho mail SMPT manages outboud emails
 - Twilio for SMS and whatsapp communications
 
 6. Content Types
@@ -41,13 +41,13 @@
 - Docs: `yarn api:docs`
 - API helper tests: `yarn api:test`
 
-Runtime baseline: Node 24.x, npm 11+, Yarn 1 (see `package.json`).
+Runtime baseline: Node 24.x, npm 11+, Yarn 1 (see `package.json`)
 
 ## Integration Notes
 
-- Stripe: follow `src/services/stripe-*.ts` patterns.
-- SendGrid: reuse existing newsletter/template flows before adding new paths.
-- Twilio/webhooks: enforce strict verification.
+- Stripe: follow `src/services/stripe-*.ts` patterns
+- SendGrid: reuse existing newsletter/template flows before adding new paths
+- Twilio/webhooks: enforce strict verification
 
 ## Client-Facing Behavior Checklist
 

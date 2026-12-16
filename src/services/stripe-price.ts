@@ -51,13 +51,13 @@ export async function syncPricesWithStripe(product: any): Promise<void> {
     if (!price.stripe_id) {
       // No Stripe price exists, create new one
       needsNewPrice = true;
-      console.log(`[stripe.price.service] Creating new Stripe price: ${price.Name || 'Price ' + (i + 1)}`);
+      console.log(`[stripe.price.service] Creating new Stripe price: ${price.name || 'Price ' + (i + 1)}`);
     } else {
       // Check if price value has changed by comparing with existing Stripe price
       console.log(`[stripe.price.service] Checking existing price ${price.stripe_id} for changes...`);
       try {
         const existingPrice = await stripeClient.prices.retrieve(price.stripe_id);
-        const currentAmount = Math.round(Number(price.Price) * 100);
+        const currentAmount = Math.round(Number(price.price) * 100);
 
         console.log(`[stripe.price.service] Price comparison:`, {
           existing: existingPrice.unit_amount,
@@ -68,9 +68,9 @@ export async function syncPricesWithStripe(product: any): Promise<void> {
         if (existingPrice.unit_amount !== currentAmount) {
           needsNewPrice = true;
           oldPriceId = price.stripe_id;
-          console.log(`[stripe.price.service] Price value changed (${existingPrice.unit_amount} -> ${currentAmount}), creating new price: ${price.Name || 'Price ' + (i + 1)}`);
+          console.log(`[stripe.price.service] Price value changed (${existingPrice.unit_amount} -> ${currentAmount}), creating new price: ${price.name || 'Price ' + (i + 1)}`);
         } else {
-          console.log(`[stripe.price.service] Price unchanged, skipping: ${price.Name || 'Price ' + (i + 1)}`);
+          console.log(`[stripe.price.service] Price unchanged, skipping: ${price.name || 'Price ' + (i + 1)}`);
           skippedPrices.push({ index: i, reason: 'Price unchanged', price });
         }
       } catch (error) {
@@ -145,9 +145,20 @@ export async function syncPricesWithStripe(product: any): Promise<void> {
   // Summary log
   console.log('[stripe.price.service] Price sync summary:');
   if (createdPrices.length > 0) {
-    console.log('  Created prices:', createdPrices.map(p => ({ index: p.index, stripeId: p.stripeId, name: p.price.Name, price: p.price.Price })));
+    console.log('  Created prices:', createdPrices.map(p => ({
+      index: p.index,
+      stripeId: p.stripeId,
+      name: p.price.name,
+      price: p.price.price
+    })));
   }
+
   if (skippedPrices.length > 0) {
-    console.log('  Skipped prices:', skippedPrices.map(p => ({ index: p.index, reason: p.reason, name: p.price.Name, price: p.price.Price })));
+    console.log('  Skipped prices:', skippedPrices.map(p => ({
+      index: p.index,
+      reason: p.reason,
+      name: p.price.name,
+      price: p.price.price
+    })));
   }
-}
+};
