@@ -62,7 +62,7 @@ List all items of a specific type for a store with pagination, search, and filte
 - `pageSize` (int, default: 25, max: 100) - Items per page
 - `search` (string) - Search across title, keywords, description
 - `status` (string) - Filter by `draft` or `published` (only for draftAndPublish types); omit for merged owner preview view
-- `filters` (object) - Additional Strapi-style filters merged with mandatory store scope e.g. `filters[active][$eq]=true`
+- `filters` (object) - Additional Strapi-style filters merged with mandatory store scope e.g. `filters[is_active][$eq]=true`
 - `populate` (string/object) - Extra relations to populate, merged with defaults; `SEO` and `SEO.socialImage` are always included
 
 **Example Request:**
@@ -133,12 +133,12 @@ Create a new content item in the store.
 | Type | Mutable Fields |
 |------|---|
 | article | Title, slug, content, cover, tags, seo, category, description, keywords |
-| page | title, slug, content, active, menuOrder, seo, albums, description, keywords |
+| page | title, slug, content, is_active, menuOrder, seo, albums, description, keywords |
 | album | title, slug, description, content, seo, cover, tracks, keywords |
 | track | title, slug, description, content, seo, media, urls, keywords |
-| category | name, slug, description, seo, active, keywords |
-| product | name, description, attributes, usd_price, quantity, active, Thumbnail, Slides, SEO, Tag, prices, keywords, description |
-| event | name, description, usd_price, startDate, endDate, maxCapacity, active, thumbnail, slides, seo, Tag, prices, keywords, description |
+| category | name, slug, description, seo, is_active, keywords |
+| product | name, description, attributes, usd_price, quantity, is_active, Thumbnail, Slides, SEO, Tag, prices, keywords, description |
+| event | name, description, usd_price, startDate, endDate, maxCapacity, is_active, thumbnail, slides, seo, Tag, prices, keywords, description |
 | shortner | title, url, description, image, keywords |
 
 **Auto-Populated Fields:**

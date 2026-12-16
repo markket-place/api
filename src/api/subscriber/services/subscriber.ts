@@ -56,7 +56,7 @@ async function findSendGridExtensionForStore(strapi: any, storeDocumentId: strin
     return null;
   }
 
-  return store.extensions.find((ext: any) => ext?.active !== false && String(ext?.key || '').includes('sendgrid')) || null;
+  return store.extensions.find((ext: any) => ext?.is_active !== false && String(ext?.key || '').includes('sendgrid')) || null;
 }
 
 function resolveSendGridCredentialsForNewsletter(extension: any): { api_key: string; use_default?: boolean } | null {
@@ -120,7 +120,7 @@ export default factories.createCoreService('api::subscriber.subscriber', ({ stra
       subscriber = await subscriberDocuments.create({
         data: {
           email,
-          active: true,
+          is_active: true,
           stores: [storeDocumentId],
           sync_status: 'pending'
         },
@@ -134,7 +134,7 @@ export default factories.createCoreService('api::subscriber.subscriber', ({ stra
       subscriber = await subscriberDocuments.update({
         documentId: subscriber.documentId,
         data: {
-          active: true,
+          is_active: true,
           stores: nextStoreIds,
           sync_status: 'pending',
           unsubscribed_at: null
@@ -148,7 +148,7 @@ export default factories.createCoreService('api::subscriber.subscriber', ({ stra
       filters: {
         store: { documentId: { $eq: storeDocumentId } },
         is_default: { $eq: true },
-        active: { $eq: true }
+        is_active: { $eq: true }
       },
       limit: 1,
       populate: ['store']
@@ -164,7 +164,7 @@ export default factories.createCoreService('api::subscriber.subscriber', ({ stra
           list_type: 'default',
           is_default: true,
           store: storeDocumentId,
-          active: true,
+          is_active: true,
           sync_status: 'pending'
         },
         status: 'published'
@@ -377,7 +377,7 @@ export default factories.createCoreService('api::subscriber.subscriber', ({ stra
       filters: {
         store: { documentId: { $eq: storeDocumentId } },
         is_default: { $eq: true },
-        active: { $eq: true }
+        is_active: { $eq: true }
       },
       limit: 1,
       populate: ['store']
@@ -664,7 +664,7 @@ export default factories.createCoreService('api::subscriber.subscriber', ({ stra
         stores: remainingStoreIds,
         sync_status: remainingStoreIds.length === 0 ? 'unsubscribed' : subscriber.sync_status,
         unsubscribed_at: now,
-        active: remainingStoreIds.length > 0,
+        is_active: remainingStoreIds.length > 0,
       },
       status: 'published',
     });

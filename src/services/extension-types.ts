@@ -20,7 +20,7 @@ export interface Extension {
   data?: Record<string, any>;
 
   /** Whether this extension is currently active */
-  active?: boolean;
+  is_active?: boolean;
 
   /** ISO datetime string of last sync operation */
   last_sync?: string;
@@ -40,7 +40,7 @@ export interface ExtensionFilter {
   service?: string;
 
   /** Filter by active status */
-  active?: boolean;
+  is_active?: boolean;
 }
 
 /**
@@ -241,13 +241,13 @@ export function createExtension<T = any>(
     key_sec?: string;
     url?: string;
     data?: T;
-    active?: boolean;
+    is_active?: boolean;
   }
 ): Extension {
   return {
     key,
     ...config,
-    active: config.active ?? true
+    is_active: config.is_active ?? true
   };
 }
 

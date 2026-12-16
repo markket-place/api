@@ -20,6 +20,25 @@ const ALLOWED_ORDER_STATUSES = new Set([
 const ALLOWED_BILLING_TYPES = new Set(['one_time', 'recurring']);
 const ALLOWED_BILLING_INTERVALS = new Set(['day', 'week', 'month', 'year']);
 
+const SERVER_OWNED_EXTRA_KEYS = [
+  'inventory_decremented',
+  'inventory_decremented_at',
+  'order_inbox_thread_created',
+  'order_inbox_thread_created_at',
+  'order_inbox_thread_key',
+];
+
+function stripServerOwnedExtra(extra: unknown): Record<string, unknown> | undefined {
+  if (!extra || typeof extra !== 'object' || Array.isArray(extra)) {
+    return undefined;
+  }
+  const cleaned: Record<string, unknown> = { ...(extra as Record<string, unknown>) };
+  for (const key of SERVER_OWNED_EXTRA_KEYS) {
+    delete cleaned[key];
+  }
+  return cleaned;
+}
+
 function normalizeStoreRelation(rawStore: unknown): string | number | undefined {
   if (typeof rawStore === 'string' || typeof rawStore === 'number') {
     const normalized = typeof rawStore === 'string' ? rawStore.trim() : rawStore;
@@ -199,10 +218,33 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
       return ctx.badRequest('store or store_id is required');
     }
 
-    // Remove relation/custom fields before sanitizeInput so Public role permissions don't reject them
-    const { store, store_id, uuid: _ignoredUuid, order_status: _ignoredStatus, ...scalarAndComponentData } = rawData;
+    // Remove relation/custom fields before sanitizeInput so Public role permissions don't reject them.
+    // Payment state is server-owned: guests cannot set status, payment ids, or inventory flags.
+    const {
+      store,
+      store_id,
+      uuid: _ignoredUuid,
+      order_status: _ignoredStatus,
+      stripe_payment_id: _ignoredPaymentId,
+      payment_attempts: _ignoredAttempts,
+      extra: rawExtra,
+      ...scalarAndComponentData
+    } = rawData;
+
+    const safeExtra = stripServerOwnedExtra(rawExtra);
+    if (safeExtra !== undefined) {
+      scalarAndComponentData.extra = safeExtra;
+    }
 
     const sanitized = await this.sanitizeInput(scalarAndComponentData, ctx);
+
+    if (sanitized && typeof sanitized === 'object' && (sanitized as any).details !== undefined) {
+      (sanitized as any).details = await resolveDetailsProductRelations(
+        strapi,
+        (sanitized as any).details,
+        rawData.details
+      );
+    }
 
     const numericId = Number(storeRef);
     const storeRecord = await strapi.db.query('api::store.store').findOne({
@@ -285,7 +327,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
       filters: {
         uuid: { $eq: uuid },
       },
-      fields: ['documentId', 'uuid'],
+      fields: ['documentId', 'uuid', 'order_status', 'stripe_payment_id'],
       limit: 1,
     });
 
@@ -304,7 +346,17 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
         : body
     ) as Record<string, any>;
 
-    const updatePayload = buildSchemaOrderPayload(rawData, { isCreate: false });
+    // Payment state is server-owned: guests cannot set payment ids, inventory flags, or mark an order paid.
+    // `extra` is omitted so a guest update cannot overwrite server-owned flags.
+    const guestData: Record<string, any> = { ...rawData };
+    delete guestData.stripe_payment_id;
+    delete guestData.payment_attempts;
+    delete guestData.extra;
+    if (guestData.order_status === 'paid') {
+      delete guestData.order_status;
+    }
+
+    const updatePayload = buildSchemaOrderPayload(guestData, { isCreate: false });
 
     await this.validateInput(updatePayload, ctx);
     const sanitizedData = (await this.sanitizeInput(updatePayload, ctx)) as Record<

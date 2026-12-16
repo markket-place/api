@@ -412,7 +412,7 @@ export default {
 
       prev.subscriber = {
         documentId: sub.documentId,
-        active: !!sub.active,
+        active: !!sub.is_active,
         sync_status: sub.sync_status,
         unsubscribed_at: sub.unsubscribed_at || null,
       };

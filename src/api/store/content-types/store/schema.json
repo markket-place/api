@@ -28,14 +28,14 @@
     "slug": {
       "pluginOptions": {
         "i18n": {
-          "localized": true
+          "localized": false
         }
       },
       "type": "string",
       "unique": true,
       "required": true
     },
-    "active": {
+    "is_active": {
       "pluginOptions": {
         "i18n": {
           "localized": true
@@ -121,12 +121,7 @@
         "files",
         "videos",
         "audios"
-      ],
-      "pluginOptions": {
-        "i18n": {
-          "localized": true
-        }
-      }
+      ]
     },
     "urls": {
       "displayName": "URLS",
@@ -140,19 +135,9 @@
       "component": "common.urls"
     },
     "stripe_customer_id": {
-      "pluginOptions": {
-        "i18n": {
-          "localized": true
-        }
-      },
       "type": "string"
     },
     "uuid": {
-      "pluginOptions": {
-        "i18n": {
-          "localized": true
-        }
-      },
       "type": "uid"
     },
     "seo": {

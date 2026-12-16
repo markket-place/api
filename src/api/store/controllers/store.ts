@@ -702,13 +702,14 @@ export default factories.createCoreController('api::store.store', ({ strapi }) =
         : 'no credentials';
 
       console.log('[EXTENSIONS_DEBUG]', ext.key, '-',
-        ext.active ? 'active' : 'inactive',
+        ext.is_active ? 'active' : 'inactive',
         statusMsg
       );
 
       return {
         key: ext.key,
-        active: ext.active,
+        is_active: ext.is_active,
+        active: ext.is_active,
         triggers: ext.triggers?.length || 0,
         credentials_status: credAnalysis ? (sensitiveFieldsSecure ? 'encrypted' : 'partial') : 'none',
         credentials_analysis: credAnalysis,

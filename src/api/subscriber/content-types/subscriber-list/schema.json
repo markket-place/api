@@ -117,7 +117,7 @@
       "enum": ["pending", "synced", "failed"],
       "default": "pending"
     },
-    "active": {
+    "is_active": {
       "type": "boolean",
       "default": true
     }

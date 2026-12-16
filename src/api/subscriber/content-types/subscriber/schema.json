@@ -16,7 +16,7 @@
       "type": "email",
       "required": true
     },
-    "active": {
+    "is_active": {
       "type": "boolean"
     },
     "users_permissions_user": {

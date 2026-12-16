@@ -627,7 +627,7 @@ export async function getVisibilityFlags(
     strapi.documents('api::page.page').findMany({
       filters: {
         store: { documentId: storeId },
-        active: true,
+        is_active: true,
         slug: {
           $in: Object.values(MAGIC_SLUGS).flat()
         },

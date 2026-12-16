@@ -10,6 +10,7 @@
 import { deferredFeeRetrieval } from './stripe-fees-retriever';
 import { sendOrderNotification, notifyStoreOfPurchase } from './notification';
 import { getStripeClient } from './stripe';
+import { applyOrderInventory } from '../../../services/inventory-apply';
 
 interface CheckoutSessionData {
   paymentIntent: string;
@@ -382,7 +383,17 @@ export async function handleCheckoutSessionCompleted(
   if (!order) {
     console.log('[stripe-webhook-handler]:creating:order');
     const orderData = buildOrderData(session, sessionData, actualStripeFees, 'paid');
-    order = await strapi.service('api::order.order').create(orderData);
+    order = await strapi.service('api::order.order').create({
+      ...orderData,
+      populate: [
+        'shipping_address',
+        'store',
+        'store.users',
+        'store.settings',
+        'details',
+        'extensions',
+      ],
+    });
   } else {
     console.log('[stripe-webhook-handler]:updating:order');
 
@@ -417,7 +428,14 @@ export async function handleCheckoutSessionCompleted(
         session.customer_details?.address;
 
       order = await strapi.service('api::order.order').update(order.documentId, {
-        populate: ['shipping_address', 'store', 'details', 'extensions'],
+        populate: [
+          'shipping_address',
+          'store',
+          'store.users',
+          'store.settings',
+          'details',
+          'extensions',
+        ],
         data: {
           order_status: 'paid',
           stripe_payment_id: order.stripe_payment_id || session.id,
@@ -456,6 +474,11 @@ export async function handleCheckoutSessionCompleted(
   if (!order) {
     return order;
   }
+
+  // Decrement tracked stock and count amount_sold. Idempotent — the order
+  // middleware shares the same `extra.inventory_decremented` claim, so a
+  // purchase is applied exactly once no matter which path lands first.
+  await applyOrderInventory(strapi, order.documentId);
 
   // Schedule deferred fee retrieval if needed
   if (sessionData.paymentIntent && !actualStripeFees) {

@@ -62,7 +62,7 @@ export async function syncProductWithStripe(product: any, context: any): Promise
   // Step 1.5: Update existing Stripe Product if metadata changed
   if (workingProduct.sku && syncContext.action === 'update') {
     // Only update if we're sure this isn't a partial read
-    if (workingProduct.Name) { // Name is required, so if it's missing this might be partial data
+    if (workingProduct.name) { // Name is required, so if it's missing this might be partial data
       console.log('[STRIPE_SYNC_SERVICE] Checking if Stripe product needs updating...');
       await updateStripeProductMetadata(workingProduct);
     } else {

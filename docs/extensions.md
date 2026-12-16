@@ -36,7 +36,7 @@ The `common.extension` component provides a flexible, reusable way to attach int
     "tags": ["newsletter", "customer"]
   },
   "url": "https://api.example.com",  // Optional, service endpoint
-  "active": true,                    // Defaults to true
+  "is_active": true,                    // Defaults to true
   "last_run": "2024-12-01T12:00:00Z",
   "run_count": 42,
   "meta": {                          // Runtime/sync data (odoo IDs, execution logs)
@@ -249,7 +249,7 @@ This document describes the extension system schema designed to support flexible
   "credentials": { /* flexible JSON */ },
   "config": { /* flexible JSON */ },
   "url": "https://...",
-  "active": true,
+  "is_active": true,
   "last_run": "2025-12-01T12:00:00Z",
   "run_count": 42,
   "meta": { /* runtime/sync data */ }
@@ -584,7 +584,7 @@ Runtime/sync metadata storage. Extension can write arbitrary data here.
     "tags": ["markket", "newsletter"]
   },
   "url": "https://odoo.example.com/api/v2",
-  "active": true
+  "is_active": true
 }
 ```
 
@@ -629,7 +629,7 @@ for (const ext of extensions) {
     "credentials": { "api_key": "..." },
     "config": { "create_invoice": true },
     "url": "https://odoo.example.com/api",
-    "active": true
+    "is_active": true
   },
   {
     "key": "markket:sendgrid:order_confirm",
@@ -639,7 +639,7 @@ for (const ext of extensions) {
       "template_id": "d-abc123",
       "include_receipt": true
     },
-    "active": true
+    "is_active": true
   },
   {
     "key": "posthog:track",
@@ -649,7 +649,7 @@ for (const ext of extensions) {
       "event_name": "order_completed",
       "include_products": true
     },
-    "active": true
+    "is_active": true
   },
   {
     "key": "custom:webhook",
@@ -657,7 +657,7 @@ for (const ext of extensions) {
     "credentials": { "secret": "webhook_secret" },
     "config": { "method": "POST" },
     "url": "https://customer-system.com/webhook/order",
-    "active": true
+    "is_active": true
   }
 ]
 ```
@@ -674,7 +674,7 @@ for (const ext of extensions) {
     "recipients": ["admin@markket.place"],
     "threshold": 5
   },
-  "active": true
+  "is_active": true
 }
 ```
 
@@ -695,7 +695,7 @@ for (const ext of extensions) {
     "billing_cycle": "monthly",
     "trial_days": 14
   },
-  "active": true
+  "is_active": true
 }
 ```
 
@@ -719,7 +719,7 @@ for (const ext of extensions) {
     }
   },
   "url": "https://acme-odoo.example.com/api",
-  "active": true
+  "is_active": true
 }
 ```
 
@@ -908,7 +908,7 @@ await strapi.documents('api::store.store').update({
         credentials: { api_key: '...' },
         config: { list_id: 5 },
         url: 'https://odoo.example.com/api',
-        active: true
+        is_active: true
       }
     ]
   }

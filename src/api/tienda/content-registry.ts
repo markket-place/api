@@ -46,7 +46,7 @@ export const CONTENT_TYPES: Record<string, ContentTypeConfig> = {
     titleField: 'title',
     contentField: 'content',
     hasDraftAndPublish: true,
-    mutableFields: ['title', 'slug', 'content', 'active', 'menuOrder', 'seo', 'albums', 'description', 'keywords'],
+    mutableFields: ['title', 'slug', 'content', 'is_active', 'menuOrder', 'seo', 'albums', 'description', 'keywords'],
     autoSetCreator: 'owner',
     defaultPopulate: ['seo', 'seo.socialImage', 'albums', 'creator', 'owner', 'store'],
     relationFields: ['albums'],
@@ -83,7 +83,7 @@ export const CONTENT_TYPES: Record<string, ContentTypeConfig> = {
     titleField: 'Name',
     contentField: 'Description',
     hasDraftAndPublish: true,
-    mutableFields: ['name', 'slug', 'description', 'seo', 'active', 'keywords'],
+    mutableFields: ['name', 'slug', 'description', 'seo', 'is_active', 'keywords'],
     autoSetCreator: 'owner',
     defaultPopulate: ['seo', 'seo.socialImage', 'articles', 'owner', 'store'],
     nestedMediaFields: ['seo.socialImage'],
@@ -96,7 +96,7 @@ export const CONTENT_TYPES: Record<string, ContentTypeConfig> = {
     contentField: 'description',
     hasDraftAndPublish: true,
     mutableFields: [
-      'name', 'description', 'attributes', 'usd_price', 'quantity', 'active',
+      'name', 'description', 'attributes', 'usd_price', 'quantity', 'is_active',
       'thumbnail', 'slides', 'seo', 'tag', 'prices', 'keywords', 'description'
     ],
     readOnlyFields: ['sku', 'slug'], // SKU is auto-synced with Stripe, slug is UID field
@@ -115,9 +115,9 @@ export const CONTENT_TYPES: Record<string, ContentTypeConfig> = {
     hasDraftAndPublish: true,
     mutableFields: [
       'name', 'description', 'usd_price', 'startDate', 'endDate', 'maxCapacity',
-      'active', 'thumbnail', 'slides', 'seo', 'tag', 'prices', 'keywords', 'description', 'timezone', 'locations'
+      'is_active', 'thumbnail', 'slides', 'seo', 'tag', 'prices', 'keywords', 'description', 'timezone', 'locations'
     ],
-    readOnlyFields: ['stripe_product_id', 'slug', 'amountSold'],
+    readOnlyFields: ['stripe_product_id', 'slug', 'amount_sold'],
     autoSetCreator: 'creator',
     defaultPopulate: ['thumbnail', 'slides', 'seo', 'seo.socialImage', 'tag', 'prices', 'stores', 'creator', 'locations'],
     mediaFields: ['thumbnail', 'slides'],

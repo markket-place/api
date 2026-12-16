@@ -52,10 +52,7 @@
     "quantity": {
       "type": "integer"
     },
-    "amountSold": {
-      "type": "integer"
-    },
-    "active": {
+    "is_active": {
       "type": "boolean"
     },
     "attributes": {
@@ -134,6 +131,17 @@
       "type": "component",
       "repeatable": true,
       "component": "common.extra"
+    },
+    "meta": {
+      "type": "json"
+    },
+    "amount_sold": {
+      "type": "integer",
+      "default": 0
+    },
+    "is_sold_out": {
+      "type": "boolean",
+      "default": false
     }
   }
 }

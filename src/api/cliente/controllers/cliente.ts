@@ -114,7 +114,7 @@ export default {
     const store = Array.isArray(subscriber.stores) ? subscriber.stores[0] : null;
     const maskedEmail = maskEmail(subscriber.Email);
 
-    const isActive = subscriber.active !== false && !subscriber.unsubscribed_at;
+    const isActive = subscriber.is_active !== false && !subscriber.unsubscribed_at;
 
     return ctx.send({
       ok: true,
