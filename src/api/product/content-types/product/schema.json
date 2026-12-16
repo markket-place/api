@@ -136,7 +136,7 @@
       "type": "json"
     },
     "amount_sold": {
-      "type": "number",
+      "type": "integer",
       "default": 0
     },
     "is_sold_out": {

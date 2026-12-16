@@ -861,7 +861,7 @@ async function buildStoreMembersPayload(strapi: any, store: any) {
     membersByUserId.set(Number(memberUser.id), {
       user: memberUser,
       role: row?.role || 'editor',
-      membership_status: row?.status || 'active',
+      membership_status: row?.membership_status || 'active',
       joinedAt: row?.joined_at || row?.createdAt || null,
       invitedBy: formatDashboardUser(row?.invited_by),
       source: 'membership',
@@ -2617,6 +2617,7 @@ export default {
           startDate: event.startDate,
           endDate: event.endDate,
           is_active: event.is_active,
+          active: event.is_active,
         },
         data: (items || []).map((item: any) => ({
           documentId: item.documentId,
@@ -2701,7 +2702,7 @@ export default {
       ];
 
       const sgExtension = allExtensions.find(
-        (ext: any) => ext?.active !== false && String(ext?.key || '').includes('sendgrid')
+        (ext: any) => ext?.is_active !== false && String(ext?.key || '').includes('sendgrid')
       );
 
       const credentials = resolveSendGridCredentialsForTienda(sgExtension);

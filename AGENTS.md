@@ -4,18 +4,19 @@
 
 1. Use Strapi v5 patterns only
 
+- Don't test, or verify strapi internals, notify of errors in type names or conventions
 - Use `strapi.documents('api::x.y')`.
 - Do not use `strapi.entityService`.
-- Prefer document middleware (`strapi.documents.use`) over lifecycle files.
+- Prefer document middleware (`strapi.documents.use`) over lifecycle files
 
 2. Schema first.
-- Verify every content type in `src/api/*/content-types/*/schema.json` before coding.
+- Verify every content type in `src/api/*/content-types/*/schema.json` before coding
 - Never guess field names or model UIDs. Confirm capitalization
 
 3. Keep APIs safe.
-- Validate inputs before writes or external calls.
-- Keep route auth strict; do not set `auth: false` unless explicitly required.
-- Never log secrets, tokens, or raw sensitive payloads.
+- Validate inputs before writes or external calls
+- Keep route auth strict; do not set `auth: false` unless explicitly required
+- Never log secrets, tokens, or raw sensitive payloads
 - Verify store ownership or relations of content before performing user actions
 
 4. Keep implementation simple.

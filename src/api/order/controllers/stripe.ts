@@ -172,7 +172,16 @@ export default ({ strapi }: { strapi: any }) => ({
         limit: 1,
       });
 
-      const order = byUuid[0] ?? null;
+      let order = byUuid[0] ?? null;
+
+      if (!order) {
+        const byDocumentId = await strapi.documents('api::order.order').findMany({
+          filters: { documentId: { $eq: orderId } },
+          populate: populateConfig,
+          limit: 1,
+        });
+        order = byDocumentId[0] ?? null;
+      }
 
       if (!order) {
         return ctx.notFound('Order not found');
@@ -198,12 +207,8 @@ export default ({ strapi }: { strapi: any }) => ({
         });
 
         return ctx.badRequest('Failed to create checkout link', {
-          error: {
-            code: 'AVAILABILITY_CHECK_FAILED',
-            details: {
-              issues: availability.issues,
-            },
-          },
+          code: 'AVAILABILITY_CHECK_FAILED',
+          issues: availability.issues,
         });
       }
 

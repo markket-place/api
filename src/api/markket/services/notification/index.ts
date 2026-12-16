@@ -273,7 +273,7 @@ export const sendOrderNotification = async ({
     return;
   }
 
-  const html = OrderNotificationHtml(order, { slug: store.slug });
+  const html = OrderNotificationHtml(order, { slug: store?.slug || '' });
   const { attachments } = await buildOrderMediaAttachments(order);
   const emailService = strapi.plugins['email'].services.email;
 

@@ -299,7 +299,7 @@ export default ({ strapi }) => ({
                   store: storeDocumentId,
                   user: user.id,
                   role: Number(store.owner?.id) === Number(user.id) ? 'owner' : 'editor',
-                  status: 'active',
+                  membership_status: 'active',
                   invited_by: Number(magic.meta?.invitedByUserId) || undefined,
                   joined_at: new Date().toISOString(),
                 } as any,

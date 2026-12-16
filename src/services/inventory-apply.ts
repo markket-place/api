@@ -7,8 +7,9 @@
  *
  * Guarantees:
  * - Idempotent. The order's `extra.inventory_decremented` flag is claimed
- *   before any product is touched and released again if the work fails, so a
- *   crash mid-way retries instead of double-decrementing.
+ *   before any product is touched and released again if the work throws, so a
+ *   failed attempt retries instead of double-decrementing. A hard process crash
+ *   after the claim leaves the flag set and skips the decrement (fail-safe).
  * - Fail-safe. Never throws. A missed decrement is a refund; a blocked sale is
  *   lost revenue, so callers are never interrupted.
  * - Only tracked stock moves. A price with `inventory: null` is untracked and
@@ -143,14 +144,46 @@ async function releaseOrder(
   }
 }
 
+/** Resolve a product documentId from a Stripe price id when the line has no product relation. */
+async function resolveProductByPriceId(
+  strapi: any,
+  stripePriceId: unknown
+): Promise<string | null> {
+  if (typeof stripePriceId !== 'string' || !stripePriceId.trim()) {
+    return null;
+  }
+
+  try {
+    const matches = await strapi.documents(PRODUCT_UID).findMany({
+      filters: { prices: { stripe_id: { $eq: stripePriceId.trim() } } },
+      fields: ['documentId'],
+      limit: 1,
+    });
+    return matches?.[0]?.documentId ? String(matches[0].documentId) : null;
+  } catch (error) {
+    strapi.log.warn('[inventory] product lookup by price failed', {
+      stripePriceId,
+      error: describe(error),
+    });
+    return null;
+  }
+}
+
 /** Group line items by product so the same variant ordered twice counts once. */
 async function applyLines(strapi: any, details: unknown): Promise<AppliedProduct[]> {
   const byProduct = new Map<string, any[]>();
 
   for (const item of Array.isArray(details) ? details : []) {
     const product = item?.product;
-    const documentId =
+    let documentId =
       product && typeof product === 'object' ? String(product.documentId || '') : '';
+
+    if (!documentId) {
+      documentId =
+        (await resolveProductByPriceId(strapi, item?.stripe_price_id)) ||
+        (await resolveProductByPriceId(strapi, item?.price_id)) ||
+        '';
+    }
 
     if (!documentId) {
       continue;
@@ -222,7 +255,10 @@ async function applyProduct(
     data: { prices, quantity, amount_sold: amountSold },
   });
 
-  await strapi.documents(PRODUCT_UID).publish({ documentId });
+  // Only republish products that were already live; a sale must not publish drafts.
+  if (product.publishedAt) {
+    await strapi.documents(PRODUCT_UID).publish({ documentId });
+  }
 
   return { documentId, sold, quantity };
 }

@@ -709,6 +709,7 @@ export default factories.createCoreController('api::store.store', ({ strapi }) =
       return {
         key: ext.key,
         is_active: ext.is_active,
+        active: ext.is_active,
         triggers: ext.triggers?.length || 0,
         credentials_status: credAnalysis ? (sensitiveFieldsSecure ? 'encrypted' : 'partial') : 'none',
         credentials_analysis: credAnalysis,
