@@ -4,6 +4,13 @@
 import crypto from 'node:crypto';
 import { factories } from '@strapi/strapi';
 import { resolveDetailsProductRelations } from '../services/order';
+import {
+  getOrderInboxService,
+  getOrderShipmentService,
+  notifyBuyerOfOrderChangeService,
+  saveOrderShipmentService,
+  sendOrderInboxMessageService,
+} from '../services/order-extras';
 
 const ALLOWED_ORDER_STATUSES = new Set([
   'open',
@@ -385,6 +392,99 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
     >;
 
     return this.transformResponse(stripExtensions(sanitizedOutput));
+  },
+
+  async getOrderInbox(ctx: any) {
+    try {
+      const uuid = String(ctx.params?.uuid || '').trim();
+      if (!uuid) return ctx.badRequest('Missing order uuid');
+      const result = await getOrderInboxService(uuid);
+      if (result.status === 'not_found') return ctx.notFound('Order not found');
+      return ctx.send(result);
+    } catch (error: any) {
+      strapi.log.error('[order] getOrderInbox failed', error);
+      return ctx.internalServerError('Failed to load order inbox');
+    }
+  },
+
+  async sendOrderInboxMessage(ctx: any) {
+    const user = ctx.state?.user;
+    if (!user?.id) return ctx.unauthorized('Authentication required');
+
+    try {
+      const uuid = String(ctx.params?.uuid || '').trim();
+      if (!uuid) return ctx.badRequest('Missing order uuid');
+      const result = await sendOrderInboxMessageService({
+        uuid,
+        userId: user.id,
+        body: ctx.request?.body || {},
+      });
+      if (result.status === 'not_found') return ctx.notFound('Order not found');
+      if (result.status === 'forbidden') return ctx.forbidden('Store access denied');
+      if (result.status === 'bad_request') return ctx.badRequest(result.error);
+      return ctx.send(result);
+    } catch (error: any) {
+      strapi.log.error('[order] sendOrderInboxMessage failed', error);
+      return ctx.internalServerError('Failed to send order message');
+    }
+  },
+
+  async notifyBuyerOfOrderChange(ctx: any) {
+    const user = ctx.state?.user;
+    if (!user?.id) return ctx.unauthorized('Authentication required');
+
+    try {
+      const uuid = String(ctx.params?.uuid || '').trim();
+      if (!uuid) return ctx.badRequest('Missing order uuid');
+      const result = await notifyBuyerOfOrderChangeService({
+        uuid,
+        userId: user.id,
+        body: ctx.request?.body || {},
+      });
+      if (result.status === 'not_found') return ctx.notFound('Order not found');
+      if (result.status === 'forbidden') return ctx.forbidden('Store access denied');
+      if (result.status === 'bad_request') return ctx.badRequest(result.error);
+      if (result.status === 'error') return ctx.internalServerError(result.error);
+      return ctx.send(result);
+    } catch (error: any) {
+      strapi.log.error('[order] notifyBuyerOfOrderChange failed', error);
+      return ctx.internalServerError('Failed to notify buyer');
+    }
+  },
+
+  async getOrderShipment(ctx: any) {
+    try {
+      const uuid = String(ctx.params?.uuid || '').trim();
+      if (!uuid) return ctx.badRequest('Missing order uuid');
+      const result = await getOrderShipmentService(uuid);
+      if (result.status === 'not_found') return ctx.notFound('Order not found');
+      return ctx.send(result);
+    } catch (error: any) {
+      strapi.log.error('[order] getOrderShipment failed', error);
+      return ctx.internalServerError('Failed to load shipment');
+    }
+  },
+
+  async saveOrderShipment(ctx: any) {
+    const user = ctx.state?.user;
+    if (!user?.id) return ctx.unauthorized('Authentication required');
+
+    try {
+      const uuid = String(ctx.params?.uuid || '').trim();
+      if (!uuid) return ctx.badRequest('Missing order uuid');
+      const result = await saveOrderShipmentService({
+        uuid,
+        userId: user.id,
+        body: ctx.request?.body || {},
+      });
+      if (result.status === 'not_found') return ctx.notFound('Order not found');
+      if (result.status === 'forbidden') return ctx.forbidden('Store access denied');
+      if (result.status === 'bad_request') return ctx.badRequest(result.error);
+      return ctx.send(result);
+    } catch (error: any) {
+      strapi.log.error('[order] saveOrderShipment failed', error);
+      return ctx.internalServerError('Failed to save shipment');
+    }
   },
 
   // ** For logged in users buyer dashboard ** //

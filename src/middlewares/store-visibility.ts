@@ -59,6 +59,15 @@ function scheduleVisibilityRefresh(storeIds: string[]) {
 
 export function registerStoreVisibilityMiddleware({ strapi }: { strapi: any }) {
   strapi.documents.use(async (context: any, next: any) => {
+    if (context.uid === 'api::store.store' && context.action === 'update') {
+      const result = await next();
+      const storeId = result?.documentId || context.params?.documentId;
+      if (storeId) {
+        scheduleVisibilityRefresh([storeId]);
+      }
+      return result;
+    }
+
     if (!VISIBILITY_CONTENT_UIDS.has(context.uid)) {
       return next();
     }
@@ -72,6 +81,24 @@ export function registerStoreVisibilityMiddleware({ strapi }: { strapi: any }) {
 
     if (['create', 'update', 'publish', 'unpublish'].includes(context.action)) {
       const storeIds = await resolveStoreIds(strapi, context.uid, result?.documentId, result);
+      // Force the cached store_meta row to expire so the next read recomputes
+      await Promise.all(storeIds.map(async (storeId) => {
+        try {
+          const metas = await strapi.documents('api::store-meta.store-meta').findMany({
+            filters: { store: { documentId: storeId } },
+            limit: 1,
+          });
+          const meta = metas?.[0];
+          if (meta?.summary?.generated_at) {
+            await strapi.documents('api::store-meta.store-meta').update({
+              documentId: meta.documentId,
+              data: { summary: { ...meta.summary, generated_at: new Date(0).toISOString() } } as any,
+            });
+          }
+        } catch (err: any) {
+          console.warn('[visibility.invalidate] failed', { storeId, message: err?.message });
+        }
+      }));
       scheduleVisibilityRefresh(storeIds);
     } else if (context.action === 'delete' && preDeleteStoreIds.length) {
       scheduleVisibilityRefresh(preDeleteStoreIds);

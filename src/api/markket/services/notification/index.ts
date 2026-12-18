@@ -1,5 +1,5 @@
-const SENDGRID_FROM_EMAIL = process.env.SENDGRID_FROM_EMAIL || '';
-const SENDGRID_REPLY_TO_EMAIL = process.env.SENDGRID_REPLY_TO_EMAIL || '';
+const SENDGRID_FROM_EMAIL = process.env.SENDGRID_FROM_EMAIL || process.env.SMTP_FROM_EMAIL || 'noreply@markket.place';
+const SENDGRID_REPLY_TO_EMAIL = process.env.SENDGRID_REPLY_TO_EMAIL || process.env.SMTP_REPLY_TO_EMAIL || 'support@markket.place';
 import { OrderNotificationHtml, RSVPNotificationHTml, OrderStoreNotificationEmailHTML } from './email.template';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -120,7 +120,7 @@ export const sendRSVPNotification = async ({ strapi, rsvp, event, store: storeOv
     reply_to: !!SENDGRID_REPLY_TO_EMAIL,
   });
 
-  if (!SENDGRID_FROM_EMAIL || !SENDGRID_REPLY_TO_EMAIL) {
+  if (!SENDGRID_FROM_EMAIL) {
     return;
   }
 
@@ -131,10 +131,9 @@ export const sendRSVPNotification = async ({ strapi, rsvp, event, store: storeOv
 
   const store = storeOverride || (Array.isArray(event?.stores) ? event.stores[0] : null);
 
-  return await strapi.plugins['email'].services.email.send({
+  return await strapi.plugin('email').service('email').send({
     to: customerEmail,
     from: SENDGRID_FROM_EMAIL, //e.g. single sender verification in SendGrid
-    cc: SENDGRID_REPLY_TO_EMAIL,
     replyTo: SENDGRID_REPLY_TO_EMAIL,
     subject: 'Markkët: RSVP Confirmation',
     text: 'RSVP confirmation!',
@@ -184,17 +183,22 @@ export const notifyStoreOfPurchase = async ({ strapi, order, emails, store }: no
     emails: emails?.length,
   });
 
-  if (!SENDGRID_FROM_EMAIL || !SENDGRID_REPLY_TO_EMAIL) {
+  if (!SENDGRID_FROM_EMAIL) {
     console.warn('missing.sendgrid.config');
     return;
   }
 
-  const optionalCc = getOptionalCcRecipients();
+  const recipients = (emails || []).filter(
+    (email, idx, arr) => Boolean(email) && arr.indexOf(email) === idx
+  );
+  const optionalCc = getOptionalCcRecipients()?.filter(
+    (cc) => !recipients.some((email) => email.toLowerCase() === cc.toLowerCase())
+  );
 
-  return await strapi.plugins['email'].services.email.send({
-    to: emails,
+  return await strapi.plugin('email').service('email').send({
+    to: recipients,
     from: SENDGRID_FROM_EMAIL,
-    cc: optionalCc,
+    ...(optionalCc?.length ? { cc: optionalCc } : {}),
     replyTo: SENDGRID_REPLY_TO_EMAIL,
     subject: `${store.title || 'Markkët'}: Order Notification`,
     text: 'New order in your store! - log in to view details',
@@ -252,7 +256,6 @@ export const sendOrderNotification = async ({
 }) => {
   const storeMailbox = getStoreMailbox(store);
   const replyToEmail = storeMailbox || SENDGRID_REPLY_TO_EMAIL;
-  const optionalCc = getOptionalCcRecipients();
 
   console.info('notification::stripe:checkout.session.completed', {
     order: order?.documentId,
@@ -261,7 +264,7 @@ export const sendOrderNotification = async ({
     reply_to: !!replyToEmail,
   });
 
-  if (!SENDGRID_FROM_EMAIL || !replyToEmail) {
+  if (!SENDGRID_FROM_EMAIL) {
     console.warn('notification:missing:platform_email');
     return;
   }
@@ -273,9 +276,9 @@ export const sendOrderNotification = async ({
     return;
   }
 
-  const html = OrderNotificationHtml(order, { slug: store?.slug || '' });
+  const html = OrderNotificationHtml(order, store);
   const { attachments } = await buildOrderMediaAttachments(order);
-  const emailService = strapi.plugins['email'].services.email;
+  const emailService = strapi.plugin('email').service('email');
 
   // 1. Customer copy: includes media attachments
   console.log(`notification:purchase:attachments?:${attachments.length}`);
@@ -297,23 +300,6 @@ export const sendOrderNotification = async ({
   //   },
   // ],
 
-
-  // 2. Store / internal copy: no attachments
-  const internalRecipients = [
-    ...(storeMailbox ? [storeMailbox] : []),
-    ...(Array.isArray(optionalCc) ? optionalCc : optionalCc ? [optionalCc] : []),
-  ].filter((addr, idx, arr) => Boolean(addr) && addr !== customer_email && arr.indexOf(addr) === idx);
-
-  if (internalRecipients.length > 0) {
-    await emailService.send({
-      to: internalRecipients,
-      from: SENDGRID_FROM_EMAIL,
-      replyTo: customer_email,
-      subject: `${store?.title || 'Markkët'}: New Order #${order?.uuid || order?.documentId}`,
-      text: `New order received for ${store?.title || 'Markkët'}.`,
-      html,
-    });
-  }
 
   return customerResult;
 };

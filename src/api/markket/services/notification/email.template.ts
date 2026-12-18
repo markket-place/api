@@ -1,3 +1,5 @@
+import { buildReceiptUrl } from '../../../../services/receipt-url';
+
 export type Store = {
   title: string;
   slug: string;
@@ -72,32 +74,38 @@ function resolveTheme(store?: Store): EmailTheme {
   const branding = store?.settings?.branding || {};
 
   return {
-    shellBackground: emailTheme.backgroundColor || branding.backgroundColor || '#fff6ea',
-    cardBackground: emailTheme.cardBackgroundColor || branding.cardBackgroundColor || '#fffdf8',
-    panelBackground: emailTheme.panelBackgroundColor || branding.panelBackgroundColor || '#fff1df',
-    textColor: emailTheme.textColor || branding.textColor || '#1f2937',
-    mutedTextColor: emailTheme.mutedTextColor || branding.mutedTextColor || '#475569',
-    primaryColor: emailTheme.primaryColor || branding.primaryColor || '#e11d48',
-    secondaryColor: emailTheme.secondaryColor || branding.secondaryColor || '#0f766e',
-    tertiaryColor: emailTheme.tertiaryColor || branding.tertiaryColor || '#f59e0b',
-    borderColor: emailTheme.borderColor || branding.borderColor || '#f6c796',
-    inkBackground: emailTheme.inkBackground || branding.inkBackground || '#1f2937',
-    softSecondaryBackground: emailTheme.softSecondaryBackground || branding.softSecondaryBackground || '#dbf4ee',
-    softTertiaryBackground: emailTheme.softTertiaryBackground || branding.softTertiaryBackground || '#ffe8c7',
+    shellBackground: emailTheme.backgroundColor || branding.backgroundColor || '#f4f4f5',
+    cardBackground: emailTheme.cardBackgroundColor || branding.cardBackgroundColor || '#ffffff',
+    panelBackground: emailTheme.panelBackgroundColor || branding.panelBackgroundColor || '#fafafa',
+    textColor: emailTheme.textColor || branding.textColor || '#18181b',
+    mutedTextColor: emailTheme.mutedTextColor || branding.mutedTextColor || '#71717a',
+    primaryColor: emailTheme.primaryColor || branding.primaryColor || '#18181b',
+    secondaryColor: emailTheme.secondaryColor || branding.secondaryColor || '#3f3f46',
+    tertiaryColor: emailTheme.tertiaryColor || branding.tertiaryColor || '#a1a1aa',
+    borderColor: emailTheme.borderColor || branding.borderColor || '#e4e4e7',
+    inkBackground: emailTheme.inkBackground || branding.inkBackground || '#18181b',
+    softSecondaryBackground: emailTheme.softSecondaryBackground || branding.softSecondaryBackground || '#f4f4f5',
+    softTertiaryBackground: emailTheme.softTertiaryBackground || branding.softTertiaryBackground || '#f4f4f5',
   };
 }
 
+const SERIF = "Georgia,'Times New Roman',Times,serif";
+const SANS = "Arial,Helvetica,sans-serif";
+const MONO = "'Courier New',Courier,monospace";
+
 function renderEyebrow(text: string, theme: EmailTheme): string {
-  return `<div style="font-family:'Courier New',Courier,monospace;font-size:13px;letter-spacing:1.8px;text-transform:uppercase;color:${theme.primaryColor};font-weight:bold;margin:0 0 12px 0;">${escapeHtml(text)}</div>`;
+  return `<div style="font-family:${MONO};font-size:11px;letter-spacing:2px;text-transform:uppercase;color:${theme.mutedTextColor};font-weight:bold;margin:0 0 10px 0;">${escapeHtml(text)}</div>`;
 }
 
 function renderButton(label: string, href: string, theme: EmailTheme, fill: 'primary' | 'secondary' = 'primary'): string {
-  const background = fill === 'secondary' ? theme.secondaryColor : theme.primaryColor;
+  const background = fill === 'secondary' ? '#ffffff' : theme.primaryColor;
+  const color = fill === 'secondary' ? theme.textColor : '#ffffff';
+  const border = fill === 'secondary' ? `border:1px solid ${theme.borderColor};` : '';
   return `
-    <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:20px 0 8px 0;">
+    <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:18px 0 6px 0;">
       <tr>
-        <td bgcolor="${background}" style="border-radius:999px;border:1px solid rgba(15,23,42,0.08);">
-          <a class="mk-btn" href="${href}" style="display:inline-block;padding:14px 26px;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:bold;letter-spacing:0.6px;color:#ffffff;text-decoration:none;border-radius:999px;">${escapeHtml(label)}</a>
+        <td bgcolor="${background}" style="${border}border-radius:2px;">
+          <a class="mk-btn" href="${href}" style="display:inline-block;padding:12px 22px;font-family:${SANS};font-size:13px;font-weight:bold;letter-spacing:0.8px;text-transform:uppercase;color:${color};text-decoration:none;border-radius:2px;">${escapeHtml(label)}</a>
         </td>
       </tr>
     </table>
@@ -106,12 +114,11 @@ function renderButton(label: string, href: string, theme: EmailTheme, fill: 'pri
 
 function renderInfoPanel(title: string, body: string, theme: EmailTheme): string {
   return `
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:20px 0;background:${theme.panelBackground};border:1px dashed ${theme.borderColor};border-radius:20px;box-shadow:0 10px 24px rgba(15,23,42,0.04);">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:20px 0;background:${theme.panelBackground};border-top:2px solid ${theme.inkBackground};border-bottom:1px solid ${theme.borderColor};">
       <tr>
-        <td width="8" bgcolor="${theme.primaryColor}" style="font-size:0;line-height:0;border-radius:20px 0 0 20px;">&nbsp;</td>
-        <td style="padding:20px 22px;">
-          <div style="font-family:Georgia,'Times New Roman',serif;font-size:22px;line-height:1.2;color:${theme.textColor};font-style:italic;margin:0 0 10px 0;">${escapeHtml(title)}</div>
-          <div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.7;color:${theme.textColor};">${body}</div>
+        <td style="padding:18px 20px;">
+          <div style="font-family:${MONO};font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:${theme.mutedTextColor};font-weight:bold;margin:0 0 10px 0;">${escapeHtml(title)}</div>
+          <div style="font-family:${SANS};font-size:15px;line-height:1.7;color:${theme.textColor};">${body}</div>
         </td>
       </tr>
     </table>
@@ -119,20 +126,20 @@ function renderInfoPanel(title: string, body: string, theme: EmailTheme): string
 }
 
 /**
- * Common HTML/CSS to include in emails
+ * Shared transactional email layout.
+ * Simple monochrome receipt style: header, rule, content, footer.
  * @param props.content - HTML from the email being sent
  * @param props.title - Title property for the email
  * @param props.store - Store & settings to override template content
- * @returns
  */
 export const emailLayout = ({ content, title, store, label }: EmailLayout) => {
   const logoUrl = store?.favicon?.url;
   const preheader = store?.settings?.email_header_message || `Thank you for using ${store?.title || 'Markkët'}!`;
   const storeName = store?.settings?.store_name_override || store?.title || 'Markkët';
-  const storeUrl = store?.settings?.domain || 'https://markket.place';
+  const storeUrl = (store?.settings?.domain || 'https://markket.place').replace(/\/$/, '');
   const footerText = store?.settings?.email_footer || `Visit ${storeName} for more updates.`;
   const theme = resolveTheme(store);
-  // label=undefined → use storeName; label=null → hide badge/eyebrow; label=string → use that string
+  // label=undefined → use storeName; label=null → hide eyebrow; label=string → use that string
   const resolvedLabel = label === undefined ? storeName : label;
 
   return `
@@ -141,250 +148,62 @@ export const emailLayout = ({ content, title, store, label }: EmailLayout) => {
     <head>
       <meta charset="UTF-8">
       <meta name="viewport" content="width=device-width,initial-scale=1.0">
-      <meta name="color-scheme" content="light dark">
-      <meta name="supported-color-schemes" content="light dark">
-      <title>${title} - ${storeName}</title>
+      <title>${escapeHtml(title)} - ${escapeHtml(storeName)}</title>
       <style>
-        :root {
-          color-scheme: light dark;
-          supported-color-schemes: light dark;
-        }
-        body {
-          -webkit-text-size-adjust: 100%;
-          text-size-adjust: 100%;
-        }
-        .mk-btn {
-          color: #ffffff !important;
-        }
+        body { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+        .mk-btn { text-decoration: none !important; }
         @media (max-width: 600px) {
-          .mk-shell {
-            padding: 18px 10px !important;
-          }
-          .mk-card-pad {
-            padding: 20px 18px 12px 18px !important;
-          }
-          .mk-header-pad {
-            padding: 20px 18px 14px 18px !important;
-          }
-          .mk-footer-pad {
-            padding: 0 18px 20px 18px !important;
-          }
-          .mk-brand {
-            font-size: 34px !important;
-          }
-          .mk-title {
-            font-size: 30px !important;
-          }
-          .mk-content {
-            font-size: 16px !important;
-            line-height: 1.7 !important;
-          }
-          .mk-btn {
-            display: block !important;
-            padding: 14px 18px !important;
-            font-size: 15px !important;
-            text-align: center !important;
-          }
-          .mk-title {
-            font-size: 32px !important;
-          }
-        }
-        @media (prefers-color-scheme: dark) {
-          body,
-          .mk-bg {
-            background-color: #0b1020 !important;
-            color: #e5e7eb !important;
-          }
-          .mk-card {
-            background-color: #0f172a !important;
-            border-color: #334155 !important;
-            box-shadow: none !important;
-          }
-          .mk-header-dark {
-            background-color: #111827 !important;
-          }
-          .mk-eyebrow,
-          .mk-brand {
-            color: #f8fafc !important;
-          }
-          .mk-badge {
-            background: #1d4ed8 !important;
-            color: #eff6ff !important;
-          }
-          .mk-subtle {
-            color: #cbd5e1 !important;
-          }
-          .mk-title,
-          .mk-content,
-          .mk-content p,
-          .mk-content li,
-          .mk-content span,
-          .mk-content div,
-          .mk-content strong,
-          .mk-content b {
-            color: #e2e8f0 !important;
-          }
-          .mk-content a,
-          .mk-site-link {
-            color: #93c5fd !important;
-          }
-          .mk-btn {
-            color: #ffffff !important;
-          }
-          .mk-footer-text {
-            color: #94a3b8 !important;
-          }
-          .mk-auth-panel {
-            background: #111827 !important;
-            border-color: #334155 !important;
-          }
-          .mk-auth-kicker {
-            color: #67e8f9 !important;
-          }
-          .mk-auth-headline {
-            color: #f8fafc !important;
-          }
-          .mk-auth-body {
-            color: #e2e8f0 !important;
-          }
-          .mk-auth-rule {
-            background: #475569 !important;
-          }
-          .mk-auth-link {
-            color: #93c5fd !important;
-          }
-          .mk-force-white,
-          .mk-force-white td,
-          .mk-force-white div,
-          .mk-force-white p,
-          .mk-force-white li,
-          .mk-force-white span {
-            background-color: #ffffff !important;
-            color: #0f172a !important;
-          }
-        }
-
-        [data-ogsc] .mk-bg,
-        [data-ogsb] .mk-bg {
-          background-color: #0b1020 !important;
-        }
-        [data-ogsc] .mk-card,
-        [data-ogsb] .mk-card {
-          background-color: #0f172a !important;
-          border-color: #334155 !important;
-        }
-        [data-ogsc] .mk-title,
-        [data-ogsb] .mk-title,
-        [data-ogsc] .mk-content,
-        [data-ogsb] .mk-content,
-        [data-ogsc] .mk-footer-text,
-        [data-ogsb] .mk-footer-text {
-          color: #e2e8f0 !important;
-        }
-        [data-ogsc] .mk-btn,
-        [data-ogsb] .mk-btn {
-          color: #ffffff !important;
-        }
-        [data-ogsc] .mk-auth-panel,
-        [data-ogsb] .mk-auth-panel {
-          background: #111827 !important;
-          border-color: #334155 !important;
-        }
-        [data-ogsc] .mk-auth-kicker,
-        [data-ogsb] .mk-auth-kicker {
-          color: #67e8f9 !important;
-        }
-        [data-ogsc] .mk-auth-headline,
-        [data-ogsb] .mk-auth-headline {
-          color: #f8fafc !important;
-        }
-        [data-ogsc] .mk-auth-body,
-        [data-ogsb] .mk-auth-body {
-          color: #e2e8f0 !important;
-        }
-        [data-ogsc] .mk-auth-rule,
-        [data-ogsb] .mk-auth-rule {
-          background: #475569 !important;
-        }
-        [data-ogsc] .mk-auth-link,
-        [data-ogsb] .mk-auth-link {
-          color: #93c5fd !important;
+          .mk-shell { padding: 14px 8px !important; }
+          .mk-pad { padding-left: 18px !important; padding-right: 18px !important; }
+          .mk-title { font-size: 26px !important; }
+          .mk-content { font-size: 16px !important; }
+          .mk-btn { display: block !important; text-align: center !important; }
         }
       </style>
     </head>
-    <body style="margin:0;padding:0;background:${theme.shellBackground};color:${theme.textColor};font-family:Arial,Helvetica,sans-serif;">
-      <span style="display:none;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;">${preheader}</span>
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${theme.shellBackground}" class="mk-bg" style="background-color:${theme.shellBackground};">
+    <body style="margin:0;padding:0;background:${theme.shellBackground};color:${theme.textColor};font-family:${SANS};">
+      <span style="display:none;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;">${escapeHtml(preheader)}</span>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${theme.shellBackground}" style="background-color:${theme.shellBackground};">
         <tr>
-          <td align="center" class="mk-shell" style="padding:28px 12px;">
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:680px;margin:0 auto;">
+          <td align="center" class="mk-shell" style="padding:24px 12px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${theme.cardBackground}" style="max-width:640px;margin:0 auto;background-color:${theme.cardBackground};border:1px solid ${theme.borderColor};">
               <tr>
-                <td style="padding:0 0 14px 0;">
+                <td class="mk-pad" style="padding:26px 32px 14px 32px;">
                   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                     <tr>
-                      <td style="padding:0 2px 14px 2px;">
-                              <div style="width:136px;height:9px;border-radius:999px;background:${theme.primaryColor};background-image:linear-gradient(90deg,${theme.primaryColor} 0%,${theme.secondaryColor} 50%,${theme.tertiaryColor} 100%);margin:0 0 12px 0;"></div>
-                        ${resolvedLabel !== null ? renderEyebrow(resolvedLabel, theme).replace('<div style=', '<div class="mk-eyebrow" style=') : ''}
-                        <div class="mk-brand" style="font-family:Georgia,'Times New Roman',serif;font-size:46px;line-height:0.95;color:${theme.textColor};font-weight:bold;letter-spacing:-1.1px;">${escapeHtml(storeName)}</div>
-                        <div class="mk-subtle" style="margin-top:6px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.5;color:${theme.mutedTextColor};">A little joy in your inbox.</div>
+                      <td valign="middle">
+                        ${logoUrl ? `<img src="${logoUrl}" alt="${escapeHtml(storeName)}" style="display:block;height:28px;max-width:140px;border:0;outline:none;text-decoration:none;margin:0 0 12px 0;">` : ''}
+                        ${resolvedLabel !== null ? renderEyebrow(resolvedLabel, theme) : ''}
+                        <div style="font-family:${SERIF};font-size:20px;line-height:1.2;color:${theme.textColor};letter-spacing:-0.2px;margin:0;">${escapeHtml(storeName)}</div>
                       </td>
                     </tr>
                   </table>
                 </td>
               </tr>
               <tr>
-                <td>
-                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${theme.cardBackground}" class="mk-card mk-force-white" style="background:${theme.cardBackground};border:1px solid ${theme.borderColor};border-radius:32px;">
+                <td class="mk-pad" style="padding:0 32px;">
+                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                    <tr><td height="2" bgcolor="${theme.inkBackground}" style="font-size:0;line-height:0;height:2px;background:${theme.inkBackground};">&nbsp;</td></tr>
+                  </table>
+                </td>
+              </tr>
+              <tr>
+                <td class="mk-pad" style="padding:24px 32px 8px 32px;">
+                  <div class="mk-title" style="font-family:${SERIF};font-size:32px;line-height:1.15;color:${theme.textColor};margin:0 0 16px 0;letter-spacing:-0.4px;">${escapeHtml(title)}</div>
+                  <div class="mk-content" style="font-family:${SANS};font-size:16px;line-height:1.7;color:${theme.textColor};">${content || ''}</div>
+                </td>
+              </tr>
+              <tr>
+                <td class="mk-pad" style="padding:8px 32px 26px 32px;">
+                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid ${theme.borderColor};">
                     <tr>
-                      <td bgcolor="${theme.inkBackground}" class="mk-header-pad mk-header-dark" style="padding:26px 28px 18px 28px;border-radius:32px 32px 0 0;">
-                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                          <tr>
-                            <td valign="top" style="padding:0 12px 0 0;">
-                              ${logoUrl ? `<img src="${logoUrl}" alt="${escapeHtml(storeName)} logo" style="display:block;height:48px;max-width:160px;border:0;outline:none;text-decoration:none;">` : ''}
-                            </td>
-                            <td align="right" valign="top">
-                              ${resolvedLabel !== null ? `<div class="mk-badge" style="display:inline-block;padding:7px 14px;background:${theme.primaryColor};border-radius:999px;font-family:'Courier New',Courier,monospace;font-size:12px;line-height:1.2;color:#ffffff;letter-spacing:1.2px;text-transform:uppercase;font-weight:bold;">${escapeHtml(resolvedLabel)}</div>` : ''}
-                              <div class="mk-subtle" style="padding-top:10px;font-family:'Courier New',Courier,monospace;font-size:12px;line-height:1.6;color:${theme.softTertiaryBackground};letter-spacing:1.2px;text-transform:uppercase;">
-                                ${escapeHtml(title)}
-                              </div>
-                            </td>
-                          </tr>
-                        </table>
+                      <td style="padding-top:14px;font-family:${SANS};font-size:13px;line-height:1.6;color:${theme.mutedTextColor};">
+                        ${escapeHtml(footerText)}
                       </td>
                     </tr>
                     <tr>
-                      <td style="padding:0 28px;">
-                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                          <tr>
-                            <td height="8" style="font-size:0;line-height:0;background:${theme.primaryColor};border-radius:999px;">&nbsp;</td>
-                            <td width="8"></td>
-                            <td height="8" style="font-size:0;line-height:0;background:${theme.secondaryColor};border-radius:999px;">&nbsp;</td>
-                            <td width="8"></td>
-                            <td height="8" style="font-size:0;line-height:0;background:${theme.tertiaryColor};border-radius:999px;">&nbsp;</td>
-                          </tr>
-                        </table>
-                      </td>
-                    </tr>
-                    <tr>
-                      <td class="mk-card-pad" style="padding:26px 28px 14px 28px;">
-                        <div class="mk-title" style="font-family:Georgia,'Times New Roman',serif;font-size:38px;line-height:1.05;color:${theme.textColor};font-style:italic;margin:0 0 14px 0;">${escapeHtml(title)}</div>
-                        <div class="mk-content" style="font-family:Arial,Helvetica,sans-serif;font-size:17px;line-height:1.8;color:${theme.textColor};">${content || ''}</div>
-                      </td>
-                    </tr>
-                    <tr>
-                      <td class="mk-footer-pad" style="padding:0 28px 26px 28px;">
-                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid ${theme.borderColor};">
-                          <tr>
-                            <td class="mk-footer-text" style="padding-top:18px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.7;color:${theme.mutedTextColor};">
-                              ${escapeHtml(footerText)}
-                            </td>
-                          </tr>
-                          <tr>
-                            <td class="mk-footer-text" style="padding-top:10px;font-family:'Courier New',Courier,monospace;font-size:12px;line-height:1.6;color:${theme.mutedTextColor};letter-spacing:1.2px;text-transform:uppercase;">
-                              <a href="${storeUrl}" class="mk-site-link" style="color:${theme.secondaryColor};text-decoration:none;">${escapeHtml(storeUrl)}</a>
-                            </td>
-                          </tr>
-                        </table>
+                      <td style="padding-top:6px;font-family:${MONO};font-size:11px;line-height:1.6;color:${theme.mutedTextColor};letter-spacing:1px;text-transform:uppercase;">
+                        <a href="${escapeHtml(storeUrl)}" style="color:${theme.mutedTextColor};text-decoration:underline;">${escapeHtml(storeUrl.replace(/^https?:\/\//, ''))}</a>
                       </td>
                     </tr>
                   </table>
@@ -403,6 +222,7 @@ function humanizeSlug(slug?: string): string {
   if (!slug) return 'Included with your order';
   const normalized = slug.replace(/^widget:[^:]+:/, '').trim();
   if (normalized === 'download_pdf') return 'Download PDF';
+
   return normalized
     .replace(/[-_]+/g, ' ')
     .replace(/\b\w/g, (c) => c.toUpperCase());
@@ -470,26 +290,52 @@ export function renderExtensionBlocks(order: any, theme: any): string {
     .join('');
 };
 
-export const OrderNotificationHtml = (order: any, store: { slug: string }) => {
-  const theme = resolveTheme();
+export const OrderNotificationHtml = (order: any, store: any) => {
+  const theme = resolveTheme(store);
   const orderUuid = order?.uuid || '';
   const displayOrderId = orderUuid || order?.documentId || order?.stripe_payment_id || 'Pending';
-  const receiptUrl = `https://markket.place/${store.slug}/receipt?order_id=${encodeURIComponent(orderUuid)}`;
-  // const extensionsHtml = renderExtensionBlocks(order, theme);
+  const receiptUrl = buildReceiptUrl({
+    storeSlug: store?.slug,
+    storeDomain: store?.settings?.domain,
+    orderUuid,
+    sessionId: order?.extra?.stripe_session_id || order?.stripe_payment_id || null,
+  });
+
+  const items = Array.isArray(order?.details) ? order.details : [];
+  const addr = order?.shipping_address;
+  const addressLines = addr
+    ? [
+        addr.name,
+        addr.street,
+        addr.street_2,
+        [addr.city, addr.state, addr.zipcode].filter(Boolean).join(', '),
+        addr.country,
+      ].filter(Boolean)
+    : [];
+
   const content = `
-    <p style="margin:0 0 6px 0;font-size:20px;line-height:1.3;">🎁 Order received!</p>
-    <p style="margin:0 0 14px 0;">Thank you for your purchase. Your receipt is ready and the seller has already been notified.</p>
+    <p style="margin:0 0 14px 0;">Thank you for your purchase. Your receipt is ready and the seller has been notified.</p>
     ${renderInfoPanel('Order details', `
       <p style="margin:0 0 8px 0;"><strong>Order ID:</strong> ${escapeHtml(String(displayOrderId))}</p>
       ${order?.amount != null ? `<p style="margin:0 0 8px 0;"><strong>Total:</strong> ${escapeHtml(String(order.amount))} ${escapeHtml(String(order?.currency || 'USD'))}</p>` : ''}
+      ${items.length > 0 ? `
+        <p style="margin:14px 0 6px 0;"><strong>Items</strong></p>
+        <ul style="margin:0 0 8px 0;padding-left:18px;">
+          ${items.map((item: any) => `<li>${escapeHtml(item?.name || 'Item')}${item?.quantity ? ` × ${item.quantity}` : ''}</li>`).join('')}
+        </ul>
+      ` : ''}
+      ${addressLines.length > 0 ? `
+        <p style="margin:14px 0 6px 0;"><strong>Shipping to</strong></p>
+        <p style="margin:0 0 8px 0;white-space:pre-wrap;font-size:14px;color:${theme.mutedTextColor};">${escapeHtml(addressLines.join('\n'))}</p>
+      ` : ''}
       <p style="margin:0;">If any follow-up is needed, the seller will reach out directly.</p>
     `, theme)}
     ${renderButton('View receipt', receiptUrl, theme)}
     <p style="margin:16px 0 0 0;font-size:13px;line-height:1.7;color:${theme.mutedTextColor};">Keep this email for your records.</p>
   `;
 
-  const title = 'Markkët: Order Confirmation';
-  return emailLayout({ content, title });
+  const title = 'Order confirmation';
+  return emailLayout({ content, title, store, label: null });
 };
 
 function safeTimezone(tz: any): string | undefined {
@@ -582,19 +428,17 @@ export const RSVPNotificationHTml = ({ rsvp, event, store }: { rsvp: any; event:
     : `${storeDomain}/rsvp`;
 
   const content = `
-    <p style="margin:0 0 6px 0;font-size:22px;line-height:1.3;">🎉 You're going, ${escapeHtml(attendeeName)}!</p>
-    <p style="margin:0 0 18px 0;">Your spot at <strong>${escapeHtml(eventName)}</strong> is confirmed. Here are your details &mdash; save this email or open it at check-in.</p>
+    <p style="margin:0 0 14px 0;">Your spot at <strong>${escapeHtml(eventName)}</strong> is confirmed, ${escapeHtml(attendeeName)}. Keep this email for check-in.</p>
     ${renderInfoPanel('Event details', `
-      <p style="margin:0 0 8px 0;">📅 <strong>Date:</strong> ${escapeHtml(eventDate)}</p>
-      <p style="margin:0 0 8px 0;">🕐 <strong>Time:</strong> ${escapeHtml(eventTime)}</p>
-      <p style="margin:0;">📧 <strong>Registered as:</strong> ${escapeHtml(attendeeEmail)}</p>
+      <p style="margin:0 0 8px 0;"><strong>Date:</strong> ${escapeHtml(eventDate)}</p>
+      <p style="margin:0 0 8px 0;"><strong>Time:</strong> ${escapeHtml(eventTime)}</p>
+      <p style="margin:0;"><strong>Registered as:</strong> ${escapeHtml(attendeeEmail)}</p>
     `, theme)}
-    ${renderButton('🎮 View my RSVP', rsvpUrl, theme)}
-    ${calendarUrl ? renderButton('📅 Add to calendar', calendarUrl, theme, 'secondary') : ''}
-    <p style="margin:18px 0 0 0;font-size:13px;line-height:1.7;color:${theme.mutedTextColor};">Can't wait to see you there. ✨ Bring this email if check-in is required.</p>
+    ${renderButton('View my RSVP', rsvpUrl, theme)}
+    ${calendarUrl ? renderButton('Add to calendar', calendarUrl, theme, 'secondary') : ''}
   `;
 
-  const title = 'You\'re in! 🎉 RSVP confirmed';
+  const title = 'RSVP confirmed';
 
   return emailLayout({ content, title, store, label: null });
 };
@@ -617,17 +461,15 @@ export const EventReminderEmailHtml = ({ event, store, rsvp }: { event: any; sto
   const rsvpUrl = rsvpDocumentId ? `${storeDomain}/rsvp?id=${encodeURIComponent(rsvpDocumentId)}` : null;
 
   const content = `
-    <p style="margin:0 0 6px 0;font-size:20px;line-height:1.3;">⚡ See you tomorrow, ${escapeHtml(attendeeName)}!</p>
-    <p style="margin:0 0 14px 0;">Just a heads-up &mdash; <strong>${escapeHtml(eventName)}</strong> is happening tomorrow. Here are your details.</p>
+    <p style="margin:0 0 14px 0;">A reminder: <strong>${escapeHtml(eventName)}</strong> is happening tomorrow, ${escapeHtml(attendeeName)}.</p>
     ${renderInfoPanel('Event details', `
-      <p style="margin:0 0 8px 0;">📅 <strong>Date:</strong> ${escapeHtml(eventDate)}</p>
-      <p style="margin:0 0 8px 0;">🕐 <strong>Time:</strong> ${escapeHtml(eventTime)}</p>
+      <p style="margin:0 0 8px 0;"><strong>Date:</strong> ${escapeHtml(eventDate)}</p>
+      <p style="margin:0 0 8px 0;"><strong>Time:</strong> ${escapeHtml(eventTime)}</p>
     `, theme)}
-    ${rsvpUrl ? renderButton('🎮 View my RSVP', rsvpUrl, theme) : renderButton('View event details', eventUrl, theme, 'secondary')}
-    <p style="margin:16px 0 0 0;font-size:13px;line-height:1.7;color:${theme.mutedTextColor};">✨ Bring this email if check-in is required.</p>
+    ${rsvpUrl ? renderButton('View my RSVP', rsvpUrl, theme) : renderButton('View event details', eventUrl, theme, 'secondary')}
   `;
 
-  const title = `⚡ Tomorrow: ${eventName}`;
+  const title = `Tomorrow: ${eventName}`;
 
   return emailLayout({ content, title, store });
 };
@@ -678,7 +520,11 @@ export const OrderStoreNotificationEmailHTML = (order: {
   };
 
   const customer_email = order?.buyer?.email || order?.shipping_address?.email;
-  const receiptUrl = `https://markket.place/store/${store?.slug}/receipt?order=${order?.uuid || ''}`;
+  const receiptUrl = buildReceiptUrl({
+    storeSlug: store?.slug,
+    orderUuid: order?.uuid,
+    sessionId: order?.extra?.stripe_session_id || order?.stripe_payment_id || null,
+  });
   const dashboardUrl = `https://markket.place/tienda/${store.slug}/crm?order_id=${order?.uuid}#crm-orders`;
 
   const content = `
@@ -686,13 +532,13 @@ export const OrderStoreNotificationEmailHTML = (order: {
     ${renderInfoPanel('Order snapshot', `
       <p style="margin:0 0 8px 0;"><strong>Amount:</strong> ${'$'}${escapeHtml(order?.amount)} ${escapeHtml(order?.currency || '')}</p>
       <p style="margin:0 0 8px 0;"><strong>Markket Order ID:</strong> ${escapeHtml(order?.documentId)}</p>
-      ${customer_email ? `<p><strong>Email:</strong> ${customer_email}</p>` : ''}
+      ${customer_email ? `<p style="margin:0 0 8px 0;"><strong>Email:</strong> ${escapeHtml(customer_email)}</p>` : ''}
 
       ${order?.details && order.details.length > 0 ? `
         <p style="margin:14px 0 6px 0;"><strong>Items ordered:</strong></p>
         <ul style="margin:0;padding-left:18px;">
           ${order.details.map(item => `
-            <li>${item.name || 'Unnamed item'}${item.quantity ? ` × ${item.quantity}` : ''}</li>
+            <li>${escapeHtml(item.name || 'Unnamed item')}${item.quantity ? ` × ${escapeHtml(item.quantity)}` : ''}</li>
           `).join('')}
         </ul>
       ` : ''}
@@ -707,7 +553,7 @@ export const OrderStoreNotificationEmailHTML = (order: {
     <p style="margin:14px 0 0 0;font-size:13px;line-height:1.7;color:${theme.mutedTextColor};">Order ID: ${escapeHtml(order?.uuid || 'N/A')}</p>
   `;
 
-  const title = 'Markkët: Order notification';
+  const title = 'New order notification';
 
-  return emailLayout({ content, title, store: store as Store });
+  return emailLayout({ content, title, store: store as Store, label: null });
 };

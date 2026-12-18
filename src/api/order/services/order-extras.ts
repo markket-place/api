@@ -1,0 +1,455 @@
+import crypto from 'node:crypto';
+import { checkStoreAccess } from '../../../services/api-auth';
+import { buildReceiptUrl } from '../../../services/receipt-url';
+import {
+  escapeHtmlText,
+  getMailDomain,
+  humanizeEnum,
+  normalizeEmail,
+  sendTransactionalEmail,
+} from '../../../services/transactional-email';
+import { emailLayout } from '../../markket/services/notification/email.template';
+import { parseAttachmentIds, resolveAttachmentMedia } from '../../inbox/services/sendgrid-inbox';
+
+const ORDER_UID = 'api::order.order';
+const INBOX_UID = 'api::inbox.inbox';
+const SHIPMENT_UID = 'api::shipment.shipment';
+
+const SHIPMENT_FIELDS = [
+  'carrier',
+  'trackingCode',
+  'trackingLink',
+  'shipment_status',
+  'shippedDate',
+  'estimatedDeliveryDate',
+  'shippingCost',
+] as const;
+
+async function findOrderByUuid(uuid: string) {
+  const orders = await strapi.documents(ORDER_UID).findMany({
+    filters: { uuid: { $eq: uuid } },
+    populate: ['store', 'store.settings', 'shipping_address', 'buyer', 'shipments'],
+    limit: 1,
+  });
+  return (orders as any[])?.[0] || null;
+}
+
+function getBuyerEmail(order: any): string | null {
+  return normalizeEmail(order?.shipping_address?.email || order?.buyer?.email);
+}
+
+function getStoreMailbox(store: any): string {
+  return `${String(store?.slug || '').trim() || 'store'}@${getMailDomain()}`;
+}
+
+function getOrderThreadKey(order: any): string {
+  return `order::${order.documentId}`;
+}
+
+function getReceiptUrl(order: any): string {
+  return buildReceiptUrl({
+    storeSlug: order.store?.slug,
+    storeDomain: order.store?.settings?.domain,
+    orderUuid: order.uuid,
+    sessionId: order.extra?.stripe_session_id || null,
+  });
+}
+
+function getLatestShipment(order: any) {
+  const shipments = Array.isArray(order?.shipments) ? order.shipments : [];
+  return shipments
+    .slice()
+    .sort((a: any, b: any) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime())[0] || null;
+}
+
+function serializeAttachments(row: any) {
+  if (!Array.isArray(row?.attachments)) return [];
+  return row.attachments.map((file: any) => ({
+    id: file.id,
+    name: file.name,
+    url: file.url,
+    mime: file.mime,
+    alternativeText: file.alternativeText || null,
+  }));
+}
+
+function serializeMessage(row: any) {
+  return {
+    id: row.documentId,
+    subject: row.name,
+    message: row.message,
+    direction: row.direction || 'incoming',
+    email: row.email,
+    fromAddress: row.fromAddress || null,
+    toAddress: row.toAddress || null,
+    message_status: row.message_status || 'new',
+    attachments: serializeAttachments(row),
+    createdAt: row.createdAt,
+  };
+}
+
+function serializeShipment(shipment: any) {
+  if (!shipment) return null;
+  return {
+    id: shipment.documentId,
+    carrier: shipment.carrier || null,
+    tracking_code: shipment.trackingCode || null,
+    tracking_link: shipment.trackingLink || null,
+    status: shipment.shipment_status || null,
+    shipped_date: shipment.shippedDate || null,
+    estimated_delivery_date: shipment.estimatedDeliveryDate || null,
+    shipping_cost: shipment.shippingCost != null ? Number(shipment.shippingCost) : null,
+    updated_at: shipment.updatedAt || null,
+  };
+}
+
+function receiptFooterHtml(order: any): string {
+  return `
+    <p style="margin:0 0 6px 0;font-size:13px;color:#71717a;">Order ${escapeHtmlText(order.uuid)}</p>
+    <p style="margin:0 0 6px 0;"><a href="${getReceiptUrl(order)}" style="color:#18181b;font-weight:bold;">View your receipt and reply</a></p>
+  `;
+}
+
+function shipmentDetailsHtml(shipment: any): string {
+  if (!shipment) return '';
+  const lines: string[] = [];
+  const row = (label: string, value: unknown) =>
+    `<p style="margin:0 0 8px 0;"><strong>${label}:</strong> ${escapeHtmlText(value)}</p>`;
+
+  if (shipment.shipment_status) lines.push(row('Shipping', humanizeEnum(shipment.shipment_status)));
+  if (shipment.carrier) lines.push(row('Carrier', shipment.carrier));
+  if (shipment.trackingCode) lines.push(row('Tracking', shipment.trackingCode));
+  if (shipment.trackingLink) {
+    lines.push(`<p style="margin:0 0 8px 0;"><a href="${escapeHtmlText(shipment.trackingLink)}" style="color:#18181b;font-weight:bold;">Track package</a></p>`);
+  }
+  if (shipment.estimatedDeliveryDate) lines.push(row('Estimated delivery', shipment.estimatedDeliveryDate));
+  return lines.join('');
+}
+
+async function createOrderInboxRecord(params: {
+  order: any;
+  buyerEmail: string;
+  subject: string;
+  message: string;
+  attachmentFiles?: any[];
+  source: string;
+  messageStatus?: string;
+}) {
+  const { order, buyerEmail, subject, message, attachmentFiles = [], source, messageStatus = 'sent' } = params;
+  const store = order.store || {};
+  const storeMailbox = getStoreMailbox(store);
+  const threadKey = getOrderThreadKey(order);
+  const now = new Date().toISOString();
+
+  const record = await strapi.documents(INBOX_UID).create({
+    data: {
+      name: subject,
+      message,
+      email: buyerEmail,
+      store: store.documentId ? { connect: [{ documentId: store.documentId }] } : undefined,
+      order: { connect: [{ documentId: order.documentId }] },
+      attachments: attachmentFiles.length > 0 ? { connect: attachmentFiles.map((file: any) => ({ id: file.id })) } : undefined,
+      direction: 'outgoing',
+      threadKey,
+      routingKey: store.slug || null,
+      fromAddress: storeMailbox,
+      toAddress: buyerEmail,
+      metadata: {
+        source,
+        threadKey,
+        routingKey: store.slug || null,
+        subject,
+        rawTo: buyerEmail,
+        rawFrom: storeMailbox,
+        receivedAt: now,
+        sentAt: now,
+        envelopeFrom: storeMailbox,
+        envelopeTo: buyerEmail,
+      },
+      message_status: messageStatus,
+    },
+  } as any);
+
+  if (messageStatus !== 'draft' && record?.documentId) {
+    await strapi.documents(INBOX_UID).publish({ documentId: record.documentId });
+  }
+
+  return record;
+}
+
+export async function getOrderInboxService(uuid: string) {
+  const order = await findOrderByUuid(uuid);
+  if (!order) return { status: 'not_found' as const };
+
+  const rows = await strapi.documents(INBOX_UID).findMany({
+    filters: { order: { documentId: order.documentId } },
+    populate: ['attachments'],
+    sort: { createdAt: 'asc' },
+    limit: 200,
+  });
+  const visible = (rows as any[]).filter((row) => row.message_status !== 'draft');
+
+  return {
+    status: 'success' as const,
+    data: {
+      order_id: order.uuid,
+      order_document_id: order.documentId,
+      thread_key: getOrderThreadKey(order),
+      messages: visible.map(serializeMessage),
+    },
+  };
+}
+
+export async function sendOrderInboxMessageService(params: {
+  uuid: string;
+  userId: number | string;
+  body: Record<string, any>;
+}) {
+  const { uuid, userId, body } = params;
+  const order = await findOrderByUuid(uuid);
+  if (!order) return { status: 'not_found' as const };
+
+  const access = await checkStoreAccess(strapi, userId, order.store?.documentId);
+  if (!access?.hasAccess) return { status: 'forbidden' as const };
+
+  const message = String(body?.message || body?.text || '').trim();
+  if (!message) return { status: 'bad_request' as const, error: 'message is required' };
+  if (message.length > 5000) return { status: 'bad_request' as const, error: 'message is too long' };
+
+  const buyerEmail = getBuyerEmail(order);
+  if (!buyerEmail) return { status: 'bad_request' as const, error: 'Order has no buyer email' };
+
+  const isDraft = body?.draft === true;
+  const attachmentIds = parseAttachmentIds(body);
+  const { files: attachmentFiles, attachments: emailAttachments } = attachmentIds.length
+    ? await resolveAttachmentMedia(strapi, attachmentIds)
+    : { files: [], attachments: [] };
+  const subject = `Order ${String(order.uuid).slice(0, 8)} update`;
+
+  const record = await createOrderInboxRecord({
+    order,
+    buyerEmail,
+    subject,
+    message,
+    attachmentFiles,
+    source: 'order-inbox',
+    messageStatus: isDraft ? 'draft' : 'sent',
+  });
+
+  if (!isDraft) {
+    const html = emailLayout({
+      title: subject,
+      label: null,
+      store: order.store,
+      content: `
+        <p style="margin:0 0 14px 0;">A message from ${escapeHtmlText(order.store?.title || 'the store')} about your order:</p>
+        <p style="margin:0 0 14px 0;white-space:pre-wrap;">${escapeHtmlText(message)}</p>
+        ${receiptFooterHtml(order)}
+      `,
+    });
+
+    await sendTransactionalEmail(strapi, {
+      to: buyerEmail,
+      replyTo: getStoreMailbox(order.store),
+      subject: `${order.store?.title || 'Markkët'}: ${subject}`,
+      text: message,
+      html,
+      attachments: emailAttachments,
+    }, 'order-inbox buyer notification');
+  }
+
+  return {
+    status: 'success' as const,
+    data: {
+      message: serializeMessage(record),
+      sent: !isDraft,
+    },
+  };
+}
+
+/**
+ * Standalone "notify buyer of order change" action.
+ * The seller triggers it explicitly (separate from saving shipment/status).
+ */
+export async function notifyBuyerOfOrderChangeService(params: {
+  uuid: string;
+  userId: number | string;
+  body: Record<string, any>;
+}) {
+  const { uuid, userId, body } = params;
+  const order = await findOrderByUuid(uuid);
+  if (!order) return { status: 'not_found' as const };
+
+  const access = await checkStoreAccess(strapi, userId, order.store?.documentId);
+  if (!access?.hasAccess) return { status: 'forbidden' as const };
+
+  const source = body && typeof body.data === 'object' && body.data !== null ? body.data : body || {};
+  const customMessage = String(source.message || '').trim().slice(0, 5000);
+  const includeShipment = source.include_shipment !== false;
+
+  const buyerEmail = getBuyerEmail(order);
+  if (!buyerEmail) return { status: 'bad_request' as const, error: 'Order has no buyer email' };
+
+  const nextStatus = String(order.order_status || '');
+  const statusChanged = Boolean(nextStatus && nextStatus !== String(source.previous_status || '').trim());
+  const notified = getNotifiedStatuses(order);
+
+  if (!statusChanged && !customMessage) {
+    return { status: 'bad_request' as const, error: 'Provide a message or a status change to notify about' };
+  }
+  if (statusChanged && notified.includes(nextStatus) && !customMessage) {
+    return { status: 'success' as const, data: { sent: false, reason: 'already_notified' } };
+  }
+
+  const store = order.store || {};
+  const title = statusChanged ? humanizeEnum(nextStatus) : 'Order update';
+  const subject = `${title} for order ${String(order.uuid).slice(0, 8)}`;
+  const shipment = includeShipment ? getLatestShipment(order) : null;
+
+  const html = emailLayout({
+    title,
+    label: null,
+    store,
+    content: `
+      <p style="margin:0 0 14px 0;">Your order from ${escapeHtmlText(store.title || 'the store')} has an update.</p>
+      ${customMessage ? `<p style="margin:0 0 14px 0;white-space:pre-wrap;">${escapeHtmlText(customMessage)}</p>` : ''}
+      ${statusChanged ? `<p style="margin:0 0 8px 0;"><strong>Status:</strong> ${escapeHtmlText(humanizeEnum(nextStatus))}</p>` : ''}
+      ${shipmentDetailsHtml(shipment)}
+      ${receiptFooterHtml(order)}
+    `,
+  });
+
+  const sent = await sendTransactionalEmail(strapi, {
+    to: buyerEmail,
+    replyTo: getStoreMailbox(store),
+    subject: `${store.title || 'Markkët'}: ${subject}`,
+    text: customMessage || `${title}.`,
+    html,
+  }, 'order notify buyer');
+
+  if (!sent) {
+    return { status: 'error' as const, error: 'Failed to send buyer notification' };
+  }
+
+  try {
+    await createOrderInboxRecord({
+      order,
+      buyerEmail,
+      subject,
+      message: customMessage || title,
+      source: 'order-notify',
+    });
+  } catch (error: any) {
+    strapi.log.warn('[order-notify] inbox mirror failed (non-fatal)', { error: error?.message });
+  }
+
+  if (statusChanged && nextStatus && !notified.includes(nextStatus)) {
+    await updateNotifiedStatuses(order, [...notified, nextStatus]);
+  }
+
+  return {
+    status: 'success' as const,
+    data: {
+      order_id: order.uuid,
+      sent: true,
+      status: nextStatus || null,
+      status_changed: statusChanged,
+    },
+  };
+}
+
+function getNotifiedStatuses(order: any): string[] {
+  const extra = order.extra && typeof order.extra === 'object' ? order.extra : {};
+  return Array.isArray(extra.buyer_notified_statuses) ? extra.buyer_notified_statuses : [];
+}
+
+async function updateNotifiedStatuses(order: any, statuses: string[]): Promise<void> {
+  const extra = order.extra && typeof order.extra === 'object' ? order.extra : {};
+  try {
+    await strapi.documents(ORDER_UID).update({
+      documentId: order.documentId,
+      data: {
+        extra: {
+          ...extra,
+          buyer_notified_statuses: Array.from(new Set(statuses)),
+        },
+      } as any,
+    });
+  } catch (error: any) {
+    strapi.log.warn('[order] notified status marker update failed (non-fatal)', { error: error?.message });
+  }
+}
+
+export async function getOrderShipmentService(uuid: string) {
+  const order = await findOrderByUuid(uuid);
+  if (!order) return { status: 'not_found' as const };
+
+  return {
+    status: 'success' as const,
+    data: {
+      order_id: order.uuid,
+      order_status: order.order_status || null,
+      shipment: serializeShipment(getLatestShipment(order)),
+    },
+  };
+}
+
+export async function saveOrderShipmentService(params: {
+  uuid: string;
+  userId: number | string;
+  body: Record<string, any>;
+}) {
+  const { uuid, userId, body } = params;
+  const order = await findOrderByUuid(uuid);
+  if (!order) return { status: 'not_found' as const };
+
+  const access = await checkStoreAccess(strapi, userId, order.store?.documentId);
+  if (!access?.hasAccess) return { status: 'forbidden' as const };
+
+  const source = body && typeof body.data === 'object' && body.data !== null ? body.data : body || {};
+  const allowed: Record<string, any> = {};
+  for (const key of SHIPMENT_FIELDS) {
+    if (source[key] !== undefined) allowed[key] = source[key];
+  }
+
+  if (allowed.trackingLink && !/^https?:\/\//i.test(String(allowed.trackingLink))) {
+    return { status: 'bad_request' as const, error: 'trackingLink must be an http(s) URL' };
+  }
+  if (allowed.shippingCost !== undefined && Number.isNaN(Number(allowed.shippingCost))) {
+    return { status: 'bad_request' as const, error: 'shippingCost must be a number' };
+  }
+
+  const existing = getLatestShipment(order);
+  const fulfilledBy = { connect: [{ id: Number(userId) }] } as any;
+
+  const shipment = existing
+    ? await strapi.documents(SHIPMENT_UID).update({
+      documentId: existing.documentId,
+      data: { ...allowed, fulfilled_by: fulfilledBy } as any,
+    })
+    : await strapi.documents(SHIPMENT_UID).create({
+      data: {
+        ...allowed,
+        uuid: crypto.randomUUID(),
+        order: { connect: [{ documentId: order.documentId }] },
+        store: order.store?.documentId ? { connect: [{ documentId: order.store.documentId }] } : undefined,
+        buyer: order.buyer?.id ? { connect: [{ id: order.buyer.id }] } : undefined,
+        fulfilled_by: fulfilledBy,
+      } as any,
+    });
+
+  if (source.mark_order_shipped === true && order.order_status === 'paid') {
+    await strapi.documents(ORDER_UID).update({
+      documentId: order.documentId,
+      data: { order_status: 'shipped' } as any,
+    });
+  }
+
+  return {
+    status: 'success' as const,
+    data: {
+      order_id: order.uuid,
+      shipment: serializeShipment(shipment),
+    },
+  };
+}

@@ -49,3 +49,84 @@ if (url) {
 ```JSON
 {}
 ```
+
+## GET /api/orders/:uuid/inbox
+
+Returns inbox messages for an order (thread keyed by `order::<documentId>`).
+
+## POST /api/orders/:uuid/inbox
+
+Store-side message to the buyer for an order. Requires a logged-in user with store access.
+
+**request.body:**
+
+```JSON
+{
+  "data": {
+    "message": "USPS 9400... estimated Dec 22",
+    "attachmentIds": [12],
+    "draft": false
+  }
+}
+```
+
+Sends an email to the buyer with a link to `/{store_slug}/receipt?order_id={uuid}` and stores the message in the order inbox.
+
+## GET /api/orders/:uuid/shipment
+
+Returns the latest shipment (carrier, tracking code/link, status, dates) for the buyer receipt / order details screen.
+
+## POST /api/orders/:uuid/shipment
+
+Save or update shipment and tracking info. Requires a logged-in user with store access.
+
+**request.body:**
+
+```JSON
+{
+  "data": {
+    "carrier": "USPS",
+    "trackingCode": "9400...",
+    "trackingLink": "https://tools.usps.com/go/TrackConfirmAction?tLabels=9400...",
+    "shipment_status": "in_transit",
+    "shippedDate": "2026-12-17",
+    "estimatedDeliveryDate": "2026-12-22",
+    "shippingCost": 8.5,
+    "mark_order_shipped": true
+  }
+}
+```
+
+`mark_order_shipped: true` moves a `paid` order to `shipped`.
+
+## POST /api/orders/:uuid/notify
+
+Explicit seller action: notify the buyer of an order change (separate from saving shipment/status). Requires a logged-in user with store access.
+
+**request.body:**
+
+```JSON
+{
+  "data": {
+    "message": "Label printed, dropping off at USPS today.",
+    "include_shipment": true,
+    "previous_status": "paid"
+  }
+}
+```
+
+- Sends the buyer an email with the current status, latest shipment/tracking (unless `include_shipment: false`) and a link to the receipt.
+- Mirrors the update into the order inbox thread so it appears on the receipt screen.
+- Status notifications are de-duplicated via `order.extra.buyer_notified_statuses`; a custom `message` always sends.
+
+## POST /api/orders/:uuid/shipment
+
+`POST /api/orders/:uuid/shipment` only saves tracking info; it does not email the buyer. Call `POST /api/orders/:uuid/notify` when you want to tell them.
+
+## POST /api/inbox/attachments
+
+Upload one file for a message. Requires a logged-in user. Multipart form with field `file`.
+
+Returns `{ "data": { "id": 12, "name": "label.pdf", "url": "...", "mime": "application/pdf" } }`.
+
+Pass the returned id in `attachmentIds` when sending via `POST /api/inbox/outbound`, `POST /api/inbox/thread/:threadId/outbound`, or `POST /api/orders/:uuid/inbox`. Attachments are stored on the inbox message, included in the outgoing email, and returned in inbox/thread responses.

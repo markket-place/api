@@ -28,15 +28,16 @@
 - [ ] api: order notifies store.user.email or store.notifications_email
 - [ ] api: hotfix: details.product not relating
 
-### v0.11.0
+### v0.11.1
 
-- [ ] api: transactional email design template, streamlined, typographic, serious, pretty, greys and black
-- [ ] api: hotfix, store created email failing
-- [ ] api: save shipping, tracking information, endpoint
-- [ ] api: notify buyer of order change
-- [ ] api: inbox, notify user of message
-- [ ] api: endpoint to inbox store, in order details screen
-- [ ] api: endpoint to view inbox, in order details screen
+- [x] api: transactional email design template, streamlined, typographic, serious, pretty, greys and black
+- [x] api: hotfix, store created email failing
+- [x] api: save shipping, tracking information, endpoint
+- [x] api: notify buyer of order change
+- [x] api: inbox, notify user of message
+- [x] api: endpoint to inbox store, in order details screen
+- [x] api: endpoint to view inbox, in order details screen
+- [x] api: hotfix: CMS sections enabled, content count
 
 ### v.0.10.0
 

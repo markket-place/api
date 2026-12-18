@@ -1466,21 +1466,20 @@ export default {
           adviceLine,
         });
 
-        /** @TODO : new email router  */
-        sendWelcomeEmail({
-          credentials: { use_default: true, api_key: '' },
-          toEmail: user.email,
-          subject: (isFirstAssociatedStore
-            ? `Welcome to Markketplace, ${user.firstname || user.username || 'store owner'}!`
-            : `Congrats on your new store: ${data.title}`),
-          htmlContent: html,
-        }).then(result => {
-          if (!result.success) {
-            console.warn('[TIENDA_STORE_CREATE] Congrats email skipped:', result.error || result.message);
-          }
-        }).catch((err: any) => {
-          console.warn('[TIENDA_STORE_CREATE] Congrats email pipeline skipped:', err?.message);
-        });
+        try {
+          await strapi.plugin('email').service('email').send({
+            to: user.email,
+            subject: (isFirstAssociatedStore
+              ? `Welcome to Markketplace, ${user.firstname || user.username || 'store owner'}!`
+              : `Congrats on your new store: ${data.title}`),
+            text: isFirstAssociatedStore
+              ? 'Your Markketplace store is live.'
+              : `Your new store ${data.title} is live.`,
+            html,
+          });
+        } catch (emailErr: any) {
+          console.warn('[TIENDA_STORE_CREATE] Congrats email failed (non-fatal):', emailErr?.message);
+        }
       }
 
       // Seed starter content for new stores.
