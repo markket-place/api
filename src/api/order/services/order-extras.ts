@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { checkStoreAccess } from '../../../services/api-auth';
+import { checkRateLimit } from '../../tienda/helpers';
 import { buildReceiptUrl } from '../../../services/receipt-url';
 import {
   escapeHtmlText,
@@ -276,6 +277,13 @@ export async function sendOrderInboxReplyService(params: {
   body: Record<string, any>;
 }) {
   const { uuid, body } = params;
+
+  // Public endpoint keyed by uuid: throttle per order to limit abuse.
+  const limit = checkRateLimit(`order-inbox-reply:${uuid}`, 10);
+  if (!limit.allowed) {
+    return { status: 'rate_limited' as const, error: 'Too many messages, try again shortly' };
+  }
+
   const order = await findOrderByUuid(uuid);
   if (!order) return { status: 'not_found' as const };
 
@@ -291,11 +299,8 @@ export async function sendOrderInboxReplyService(params: {
   const subject = `Re: Order ${String(order.uuid).slice(0, 8)}`;
   const threadKey = getOrderThreadKey(order);
   const now = new Date().toISOString();
-  const attachmentIds = parseAttachmentIds(body);
-  const { files: attachmentFiles, attachments: emailAttachments } = attachmentIds.length
-    ? await resolveAttachmentMedia(strapi, attachmentIds)
-    : { files: [], attachments: [] };
 
+  // Public replies do not attach arbitrary uploads: uploads are not owned by the order.
   const record = await strapi.documents(INBOX_UID).create({
     data: {
       name: subject,
@@ -303,7 +308,6 @@ export async function sendOrderInboxReplyService(params: {
       email: buyerEmail,
       store: store.documentId ? { connect: [{ documentId: store.documentId }] } : undefined,
       order: { connect: [{ documentId: order.documentId }] },
-      attachments: attachmentFiles.length > 0 ? { connect: attachmentFiles.map((file: any) => ({ id: file.id })) } : undefined,
       direction: 'incoming',
       threadKey,
       routingKey: store.slug || null,
@@ -351,7 +355,6 @@ export async function sendOrderInboxReplyService(params: {
       subject: `${store.title || 'Markkët'}: ${subject}`,
       text: message,
       html,
-      attachments: emailAttachments,
     }, 'order-inbox buyer reply notification');
   }
 
@@ -368,11 +371,17 @@ async function getStoreNotificationEmails(store: any): Promise<string[]> {
   const emails = new Set<string>();
   try {
     if (store?.owner?.documentId || store?.owner?.id) {
-      const owner = await strapi.documents('plugin::users-permissions.user').findOne({
-        ...(store.owner.documentId ? { documentId: store.owner.documentId } : {}),
+      const owner = await strapi.documents('plugin::users-permissions.user').findMany({
+        filters: {
+          $or: [
+            ...(store.owner.documentId ? [{ documentId: { $eq: store.owner.documentId } }] : []),
+            ...(store.owner.id ? [{ id: { $eq: Number(store.owner.id) } }] : []),
+          ],
+        },
         fields: ['email'],
-      } as any);
-      const ownerEmail = normalizeEmail(owner?.email);
+        limit: 1,
+      });
+      const ownerEmail = normalizeEmail(owner?.[0]?.email);
       if (ownerEmail) emails.add(ownerEmail);
     }
   } catch {

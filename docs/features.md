@@ -24,7 +24,6 @@
 - [ ] api: process inbout markket.place
 - [ ] api: receive form data and send an email to store owner
 - [ ] api: order notifies store.user.email or store.notifications_email
-- [ ] api: hotfix: details.product not relating
 
 ### v.0.12.0
 

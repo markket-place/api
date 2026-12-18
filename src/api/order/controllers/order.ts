@@ -440,6 +440,7 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
       });
       if (result.status === 'not_found') return ctx.notFound('Order not found');
       if (result.status === 'bad_request') return ctx.badRequest(result.error);
+      if (result.status === 'rate_limited') return ctx.tooManyRequests(result.error);
       return ctx.send(result);
     } catch (error: any) {
       strapi.log.error('[order] sendOrderInboxReply failed', error);
