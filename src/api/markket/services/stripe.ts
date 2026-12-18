@@ -35,6 +35,7 @@ import {
   type StoreConnectData
 } from './stripe-connect';
 import { STRIPE_API_VERSION } from "../../../services/stripe";
+import { buildReceiptUrl } from '../../../services/receipt-url';
 
 type StripeAccount = Awaited<ReturnType<StripeClient['accounts']['retrieve']>>;
 type StripePaymentLink = Awaited<ReturnType<StripeClient['paymentLinks']['create']>>;
@@ -375,7 +376,10 @@ export const createPaymentLinkWithPriceIds = async ({
     }
   }
 
-  const baseUrl = redirect_to_url || (store?.slug ? `https://markket.place/store/${store.slug}/receipt` : 'https://markket.place/receipt');
+  const baseUrl = redirect_to_url || buildReceiptUrl({
+    storeSlug: store?.slug,
+    storeDomain: store?.settings?.domain,
+  });
   const redirectUrl = `${baseUrl}?session_id={CHECKOUT_SESSION_ID}`;
 
   let connectStatus: any = null;

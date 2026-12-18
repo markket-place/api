@@ -26,6 +26,11 @@ export default {
     },
     {
       method: 'POST',
+      path: '/inbox/attachments',
+      handler: 'inbox.uploadAttachment',
+    },
+    {
+      method: 'POST',
       path: '/inbox/outbound',
       handler: 'inbox.sendOutbound',
     },

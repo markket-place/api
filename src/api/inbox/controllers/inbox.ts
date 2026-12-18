@@ -3,6 +3,8 @@
  */
 
 import { factories } from '@strapi/strapi';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import { checkStoreAccess, requireUser, ERRORS } from '../../../services/api-auth';
 import {
   createInboxThreadRecord,
@@ -94,6 +96,49 @@ export default factories.createCoreController('api::inbox.inbox', ({ strapi }) =
     } catch (error: any) {
       strapi.log.error('Inbox list failed', error);
       return ctx.internalServerError(error.message || 'Failed to load inbox threads');
+    }
+  },
+
+  async uploadAttachment(ctx: any) {
+    try {
+      const user = requireUser(ctx);
+      if (!user) return;
+
+      const files = ctx.request?.files || {};
+      const file = files.file || files.files || Object.values(files)[0];
+      const upload = Array.isArray(file) ? file[0] : file;
+      if (!upload) return ctx.badRequest('Missing file');
+
+      const result = await strapi.plugin('upload').service('upload').upload({
+        data: {
+          fileInfo: {
+            name: upload.name || 'attachment',
+            alternativeText: upload.name || null,
+            caption: '',
+          },
+        },
+        files: upload,
+      });
+
+      const uploaded = Array.isArray(result) ? result[0] : result;
+      if (!uploaded?.id) return ctx.badRequest('Upload failed');
+
+      const { makePublic } = strapi.plugin('upload').service('upload');
+      if (typeof makePublic === 'function') {
+        await makePublic(uploaded);
+      }
+
+      return ctx.send({
+        data: {
+          id: uploaded.id,
+          name: uploaded.name,
+          url: uploaded.url,
+          mime: uploaded.mime,
+        },
+      });
+    } catch (error: any) {
+      strapi.log.error('Inbox attachment upload failed', error);
+      return ctx.badRequest(error.message || 'Failed to upload attachment');
     }
   },
 

@@ -8,12 +8,13 @@
     "description": ""
   },
   "options": {
-    "draftAndPublish": true
+    "draftAndPublish": false
   },
   "pluginOptions": {},
   "attributes": {
     "uuid": {
-      "type": "uid"
+      "type": "uid",
+      "required": true
     },
     "order": {
       "type": "relation",
@@ -41,7 +42,7 @@
     },
     "store": {
       "type": "relation",
-      "relation": "oneToOne",
+      "relation": "manyToOne",
       "target": "api::store.store"
     },
     "trackingLink": {
@@ -49,12 +50,12 @@
     },
     "buyer": {
       "type": "relation",
-      "relation": "oneToOne",
+      "relation": "manyToOne",
       "target": "plugin::users-permissions.user"
     },
     "fulfilled_by": {
       "type": "relation",
-      "relation": "oneToOne",
+      "relation": "manyToOne",
       "target": "plugin::users-permissions.user"
     }
   }

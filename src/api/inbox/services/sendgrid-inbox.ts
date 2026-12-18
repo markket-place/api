@@ -4,6 +4,76 @@ interface InboxContext {
 }
 
 import { checkStoreAccess } from '../../../services/api-auth';
+import { emailLayout } from '../../markket/services/notification/email.template';
+import {
+  escapeHtmlText,
+  getMailDomain as resolveMailDomain,
+  getPlatformFromEmail,
+  sendTransactionalEmail,
+} from '../../../services/transactional-email';
+
+import fs from 'node:fs/promises';
+import path from 'node:path';
+
+const MAX_SINGLE_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+const MAX_TOTAL_ATTACHMENT_BYTES = 15 * 1024 * 1024;
+
+export function parseAttachmentIds(payload: any): number[] {
+  const raw = payload?.attachmentIds ?? payload?.attachment_ids ?? payload?.attachments;
+  const list = Array.isArray(raw) ? raw : raw != null ? [raw] : [];
+  return list
+    .map((value: any) => Number(value))
+    .filter((value: number) => Number.isInteger(value) && value > 0);
+}
+
+async function fetchMediaBuffer(mediaUrl: string): Promise<Buffer | null> {
+  if (mediaUrl.startsWith('/uploads/')) {
+    try {
+      return await fs.readFile(path.join(process.cwd(), 'public', mediaUrl.replace(/^\/+/, '')));
+    } catch {
+      return null;
+    }
+  }
+  if (/^https?:\/\//i.test(mediaUrl)) {
+    try {
+      const res = await fetch(mediaUrl);
+      if (!res.ok) return null;
+      return Buffer.from(await res.arrayBuffer());
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+export async function resolveAttachmentMedia(strapi: any, ids: number[]): Promise<{ files: any[]; attachments: any[] }> {
+  if (!ids.length) return { files: [], attachments: [] };
+
+  const files = await strapi.db.query('plugin::upload.file').findMany({
+    where: { id: { $in: ids } },
+    select: ['id', 'name', 'url', 'mime', 'alternativeText'],
+  });
+
+  const attachments: any[] = [];
+  let totalBytes = 0;
+  for (const file of files || []) {
+    if (!file?.url) continue;
+    const buffer = await fetchMediaBuffer(String(file.url));
+    if (!buffer || buffer.byteLength === 0) continue;
+    if (buffer.byteLength > MAX_SINGLE_ATTACHMENT_BYTES || totalBytes + buffer.byteLength > MAX_TOTAL_ATTACHMENT_BYTES) {
+      continue;
+    }
+    totalBytes += buffer.byteLength;
+    attachments.push({
+      filename: file.name || path.basename(String(file.url)),
+      content: buffer,
+      contentType: file.mime || undefined,
+    });
+  }
+
+  return { files: files || [], attachments };
+}
+
 
 function extractEmailAddress(value?: string | null): string | null {
   if (!value) return null;
@@ -190,13 +260,7 @@ function buildInboxMetadata(params: {
   };
 }
 
-function getMailDomain(): string {
-  return process.env.MARKKET_EMAIL_DOMAIN
-    || process.env.MAIL_DOMAIN
-    || process.env.EMAIL_DOMAIN
-    || process.env.SENDGRID_REPLY_TO_EMAIL?.split('@')[1]
-    || 'markket.place';
-}
+const getMailDomain = resolveMailDomain;
 
 function extractHeaderCandidates(payload: any): string[] {
   const headers = payload?.headers || {};
@@ -231,7 +295,7 @@ async function resolveExistingThread(strapi: any, payload: any, routingKey: stri
   const explicitThreadKey = payload?.threadKey || payload?.thread_key || payload?.metadata?.threadKey;
   if (explicitThreadKey) {
     const matches = await strapi.documents('api::inbox.inbox').findMany({
-      filters: { ThreadKey: explicitThreadKey, RoutingKey: routingKey },
+      filters: { threadKey: explicitThreadKey, routingKey },
       sort: { createdAt: 'desc' },
       limit: 1,
     });
@@ -243,7 +307,7 @@ async function resolveExistingThread(strapi: any, payload: any, routingKey: stri
   const headerCandidates = extractHeaderCandidates(payload);
   for (const candidate of headerCandidates) {
     const matches = await strapi.documents('api::inbox.inbox').findMany({
-      filters: { RoutingKey: routingKey, MessageId: candidate },
+      filters: { routingKey, messageId: candidate },
       sort: { createdAt: 'desc' },
       limit: 1,
     });
@@ -255,7 +319,7 @@ async function resolveExistingThread(strapi: any, payload: any, routingKey: stri
   return null;
 }
 
-async function resolveInboxUser(strapi: any, store: any, ctx: any) {
+async function resolveInboxUser(_strapi: any, store: any, ctx: any) {
   const authenticatedUser = ctx.state?.user;
   if (authenticatedUser?.id) {
     return authenticatedUser.id;
@@ -270,6 +334,69 @@ async function resolveInboxUser(strapi: any, store: any, ctx: any) {
   }
 
   return null;
+}
+
+async function resolveUserIdByEmail(strapi: any, email?: string | null): Promise<number | null> {
+  const normalized = normalizeEmailAddress(email);
+  if (!normalized) return null;
+  try {
+    const user = await strapi.documents('plugin::users-permissions.user').findFirst({
+      filters: { email: normalized },
+      fields: ['id'],
+    });
+    return user?.id || null;
+  } catch {
+    return null;
+  }
+}
+
+
+async function notifyStoreOfInboxMessage(params: {
+  strapi: any;
+  store: any;
+  threadKey: string;
+  subject: string;
+  message: string;
+  fromEmail: string;
+}) {
+  const { strapi, store, threadKey, subject, message, fromEmail } = params;
+  try {
+    const recipientEmails = new Set<string>();
+    if (store?.owner?.id) {
+      const owner = await strapi.documents('plugin::users-permissions.user').findOne({
+        documentId: store.owner.documentId,
+        fields: ['email'],
+      });
+      if (owner?.email) recipientEmails.add(owner.email);
+    }
+    if (store?.settings?.support_email) recipientEmails.add(store.settings.support_email);
+    if (store?.settings?.reply_to_email) recipientEmails.add(store.settings.reply_to_email);
+
+    if (recipientEmails.size === 0) return;
+
+    const html = emailLayout({
+      title: subject || 'New message',
+      label: null,
+      store,
+      content: `
+        <p style="margin:0 0 14px 0;">New message from <strong>${escapeHtmlText(fromEmail)}</strong>:</p>
+        <p style="margin:0 0 14px 0;white-space:pre-wrap;">${escapeHtmlText(message)}</p>
+      `,
+    });
+
+    await sendTransactionalEmail(strapi, {
+      to: Array.from(recipientEmails),
+      replyTo: fromEmail,
+      subject: `${store?.title || 'Markkët'}: ${subject || 'New inbox message'}`,
+      text: message,
+      html,
+    }, 'inbox store notification');
+  } catch (error: any) {
+    strapi.log.warn('[inbox] store notification failed (non-fatal)', {
+      threadKey,
+      error: error?.message,
+    });
+  }
 }
 
 export async function ensureOrderInboxThreadRecord(params: {
@@ -295,7 +422,7 @@ export async function ensureOrderInboxThreadRecord(params: {
   const threadKey = `order::${orderDocumentId}`;
   const existing = await strapi.documents('api::inbox.inbox').findMany({
     filters: {
-      ThreadKey: threadKey,
+      threadKey: threadKey,
       order: { documentId: orderDocumentId },
     },
     limit: 1,
@@ -305,7 +432,8 @@ export async function ensureOrderInboxThreadRecord(params: {
     return { created: false, threadKey, recordId: existing[0].documentId };
   }
 
-  const inboxUserId = await resolveInboxUser(strapi, store, { state: {} });
+  const buyerUserId = await resolveUserIdByEmail(strapi, customerEmail);
+  const inboxUserId = buyerUserId || await resolveInboxUser(strapi, store, { state: {} });
   const storeMailbox = `${routingKey || 'store'}@${getMailDomain()}`;
   const subject = `Order ${orderDocumentId.slice(0, 8)} created`;
   const amount = order?.amount;
@@ -441,14 +569,14 @@ export async function createInboxThreadRecord({ strapi, ctx }: InboxContext) {
   const store = routingKey
     ? await strapi.documents('api::store.store').findFirst({
       filters: { slug: routingKey },
-      populate: ['owner', 'users'],
+      populate: ['owner', 'users', 'settings'],
     })
     : null;
 
   const inboxUserId = await resolveInboxUser(strapi, store, ctx);
   const existingThread = await resolveExistingThread(strapi, payload, routingKey);
   const messageId = payload?.headers?.['message-id'] || payload?.['message-id'] || null;
-  const threadKey = existingThread?.ThreadKey
+  const threadKey = existingThread?.threadKey
     || payload?.threadKey
     || payload?.thread_key
     || buildThreadKey({
@@ -489,7 +617,7 @@ export async function createInboxThreadRecord({ strapi, ctx }: InboxContext) {
         receivedAt: new Date().toISOString(),
         envelope,
       }),
-      Estado: 'new',
+      message_status: 'new',
     },
   });
 
@@ -497,6 +625,17 @@ export async function createInboxThreadRecord({ strapi, ctx }: InboxContext) {
   if (shouldPublishInbound && inboxRecord?.documentId) {
     await strapi.documents('api::inbox.inbox').publish({
       documentId: inboxRecord.documentId,
+    });
+  }
+
+  if (store?.documentId) {
+    void notifyStoreOfInboxMessage({
+      strapi,
+      store,
+      threadKey,
+      subject,
+      message: messageBody,
+      fromEmail: senderEmail,
     });
   }
 
@@ -530,7 +669,7 @@ export async function sendSendGridOutboundEmail({ strapi, ctx }: InboxContext) {
   // Resolve thread context first when provided, so replies to customers do not depend on `to` containing store slug.
   const explicitThread = explicitThreadKey
     ? await strapi.documents('api::inbox.inbox').findMany({
-      filters: { ThreadKey: explicitThreadKey },
+      filters: { threadKey: explicitThreadKey },
       sort: { createdAt: 'desc' },
       limit: 1,
     })
@@ -538,7 +677,7 @@ export async function sendSendGridOutboundEmail({ strapi, ctx }: InboxContext) {
   const threadRecord = explicitThread?.[0] || null;
 
   // Priority: thread routing -> explicit from mailbox -> legacy fallback from recipient.
-  const routingKey = threadRecord?.RoutingKey
+  const routingKey = threadRecord?.routingKey
     || extractRoutingKey(explicitFromAddress)
     || extractRoutingKey(toAddress);
   if (!routingKey) {
@@ -570,7 +709,7 @@ export async function sendSendGridOutboundEmail({ strapi, ctx }: InboxContext) {
     payload?.subject,
     existingThread?.name || existingThread?.metadata?.subject || null,
   );
-  const threadKey = existingThread?.ThreadKey
+  const threadKey = existingThread?.threadKey
     || payload?.threadKey
     || payload?.thread_key
     || buildThreadKey({
@@ -583,8 +722,8 @@ export async function sendSendGridOutboundEmail({ strapi, ctx }: InboxContext) {
 
   // Keep outbound threading deterministic and server-owned.
   // We do not trust client-supplied in-reply-to/references headers.
-  const fallbackThreadMessageId = normalizeMessageId(existingThread?.MessageId);
-  const metadataReferences = parseReferencesHeader(existingThread?.Metadata?.references);
+  const fallbackThreadMessageId = normalizeMessageId(existingThread?.messageId);
+  const metadataReferences = parseReferencesHeader(existingThread?.metadata?.references);
 
   const inReplyTo = fallbackThreadMessageId || null;
   const references = Array.from(new Set([
@@ -610,18 +749,26 @@ export async function sendSendGridOutboundEmail({ strapi, ctx }: InboxContext) {
   //   ...(Object.keys(outboundHeaders).length > 0 ? { headers: outboundHeaders } : {}),
   // };
 
+  const attachmentIds = parseAttachmentIds(payload);
+  const { files: attachmentFiles, attachments: emailAttachments } = await resolveAttachmentMedia(strapi, attachmentIds);
+
   if (!isDraftRequest) {
-    /** @TODO reimplement with zoho */
-    // const sgMail = await import('@sendgrid/mail');
-    // const mail = sgMail.default;
-    // const apiKey = process.env.SENDGRID_API_KEY;
+    const html = htmlBody || `<p>${escapeHtmlText(plainText)}</p>`;
+    await sendTransactionalEmail(strapi, {
+      to: toAddress,
+      from: getPlatformFromEmail(),
+      replyTo: fromEmail,
+      subject,
+      text: plainText,
+      html,
+      attachments: emailAttachments,
+      headers: outboundHeaders,
+    }, 'inbox outbound email');
+  }
 
-    // if (!apiKey) {
-    //   throw new Error('SendGrid API key is not configured');
-    // }
-
-    // mail.setApiKey(apiKey);
-    // await mail.send(emailData);
+  let orderDocumentId: string | null = null;
+  if (threadKey.startsWith('order::')) {
+    orderDocumentId = threadKey.slice('order::'.length).trim() || null;
   }
 
   const outboundRecord = await strapi.documents('api::inbox.inbox').create({
@@ -630,6 +777,8 @@ export async function sendSendGridOutboundEmail({ strapi, ctx }: InboxContext) {
       message: plainText,
       email: toAddress,
       store: store?.documentId ? { connect: [{ documentId: store.documentId }] } : undefined,
+      order: orderDocumentId ? { connect: [{ documentId: orderDocumentId }] } : undefined,
+      attachments: attachmentFiles.length > 0 ? { connect: attachmentFiles.map((file: any) => ({ id: file.id })) } : undefined,
       user: inboxUserId ? { connect: [{ id: inboxUserId }] } : undefined,
       parentMessageId: existingThread?.documentId ? { connect: [{ documentId: existingThread.documentId }] } : undefined,
       direction: 'outgoing',
@@ -708,11 +857,11 @@ export async function sendSendGridOutboundReplyByThread({ strapi, ctx }: InboxCo
     throw new Error('Thread not found');
   }
 
-  const threadKey = anchor.ThreadKey || anchor.documentId;
+  const threadKey = anchor.threadKey || anchor.documentId;
   const threadRows = await strapi.documents('api::inbox.inbox').findMany({
     filters: {
       user: { id: userId },
-      ThreadKey: threadKey,
+      threadKey: threadKey,
     },
     sort: { createdAt: 'desc' },
     limit: 200,
@@ -723,11 +872,11 @@ export async function sendSendGridOutboundReplyByThread({ strapi, ctx }: InboxCo
   }
 
   const latest = threadRows[0];
-  const latestIncoming = threadRows.find((row: any) => row.Direction === 'incoming') || null;
+  const latestIncoming = threadRows.find((row: any) => row.direction === 'incoming') || null;
   const inferredToAddress = normalizeEmailAddress(
-    latestIncoming?.FromAddress
+    latestIncoming?.fromAddress
     || latestIncoming?.email
-    || latest?.ToAddress
+    || latest?.toAddress
     || latest?.email,
   );
 
@@ -741,7 +890,7 @@ export async function sendSendGridOutboundReplyByThread({ strapi, ctx }: InboxCo
     threadKey,
     subject: buildReplySubject(
       ctx.request?.body?.subject,
-      latestIncoming?.Name || latest?.Name || anchor?.Name || null,
+      latestIncoming?.name || latest?.name || anchor?.name || null,
     ),
   };
 
@@ -775,7 +924,7 @@ export async function getInboxThreadById({ strapi, ctx }: InboxContext) {
     throw new Error('Thread not found');
   }
 
-  const threadKey = anchor.ThreadKey || anchor.documentId;
+  const threadKey = anchor.threadKey || anchor.documentId;
   const originalQuery = ctx.request?.query || {};
   const originalScopedStore = ctx.state?.inboxStore;
 
@@ -866,7 +1015,7 @@ export async function listInboxThreadsForUser({ strapi, ctx }: InboxContext) {
       ...(scopedStoreDocumentId ? { store: { documentId: scopedStoreDocumentId } } : {}),
     },
     sort: { createdAt: 'desc' },
-    populate: ['store', 'user'],
+    populate: ['store', 'user', 'attachments'],
   });
 
   const grouped = new Map<string, any[]>();
@@ -886,7 +1035,7 @@ export async function listInboxThreadsForUser({ strapi, ctx }: InboxContext) {
     const latest = sortedItems[sortedItems.length - 1] || sortedItems[0];
     const latestMetadata = latest?.metadata || {};
     const fromEmail = latest?.fromAddress || latest?.email || latestMetadata?.envelopeFrom || null;
-    const toEmail = latest?.ToAddress || latestMetadata?.envelopeTo || null;
+    const toEmail = latest?.toAddress || latestMetadata?.envelopeTo || null;
     const fromName = latestMetadata?.fromName || extractDisplayName(latestMetadata?.rawFrom) || null;
     const toName = latestMetadata?.toName || extractDisplayName(latestMetadata?.rawTo) || null;
     const contactEmail = latest?.direction === 'incoming' ? fromEmail : toEmail;
@@ -894,8 +1043,8 @@ export async function listInboxThreadsForUser({ strapi, ctx }: InboxContext) {
 
     const thread: Record<string, any> = {
       id: latest?.documentId,
-      threadKey: latest?.ThreadKey || latest?.documentId,
-      subject: latest?.Name || 'Conversation',
+      threadKey: latest?.threadKey || latest?.documentId,
+      subject: latest?.name || 'Conversation',
       store: latest?.store?.slug || null,
       storeId: latest?.store?.documentId || null,
       direction: latest?.direction || 'incoming',
@@ -910,9 +1059,9 @@ export async function listInboxThreadsForUser({ strapi, ctx }: InboxContext) {
         name: contactName,
         email: contactEmail,
       },
-      latestMessageId: normalizeMessageId(latest?.MessageId) || null,
+      latestMessageId: normalizeMessageId(latest?.messageId) || null,
       replyHints: {
-        inReplyTo: normalizeMessageId(latest?.MessageId) || null,
+        inReplyTo: normalizeMessageId(latest?.messageId) || null,
         references: parseReferencesHeader(latestMetadata?.references),
       },
       isArchived: Boolean(latest?.archived),
@@ -941,12 +1090,21 @@ export async function listInboxThreadsForUser({ strapi, ctx }: InboxContext) {
           message.message_status = item.message_status || 'new';
           message.publicationState = item.publishedAt ? 'published' : 'draft';
           message.published = Boolean(item.publishedAt);
-          message.isArchived = Boolean(item.Archived);
+          message.isArchived = Boolean(item.archived);
           message.fromAddress = item.fromAddress || null;
           message.toAddress = item.toAddress || null;
-          message.messageId = item.nessageId || null;
+          message.messageId = item.messageId || null;
           message.bodyHtml = item.bodyHtml || null;
           message.routingKey = item.routingKey || null;
+          message.attachments = Array.isArray(item.attachments)
+            ? item.attachments.map((file: any) => ({
+                id: file.id,
+                name: file.name,
+                url: file.url,
+                mime: file.mime,
+                alternativeText: file.alternativeText || null,
+              }))
+            : [];
         }
 
         return message;
@@ -954,14 +1112,14 @@ export async function listInboxThreadsForUser({ strapi, ctx }: InboxContext) {
     };
 
     if (includeMetadata) {
-      thread.metadata = latest?.Metadata || null;
+      thread.metadata = latest?.metadata || null;
     }
 
     if (includeStoreDetails && latest?.store) {
       thread.storeDetails = {
         documentId: latest.store.documentId || null,
         slug: latest.store.slug || null,
-        title: latest.store.title || latest.store.Name || null,
+        title: latest.store.title || latest.store.title || null,
       };
     }
 
@@ -1113,7 +1271,7 @@ export async function updateInboxThreadState({ strapi, ctx }: InboxContext) {
   for (const record of inboxRecords) {
     const updateData: Record<string, any> = {};
     if (typeof nextArchived === 'boolean') {
-      updateData.Archived = nextArchived;
+      updateData.archived = nextArchived;
     }
     if (nextEstado) {
       updateData.message_status = nextEstado;

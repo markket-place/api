@@ -25,7 +25,7 @@
     },
     "store": {
       "type": "relation",
-      "relation": "oneToOne",
+      "relation": "manyToOne",
       "target": "api::store.store"
     },
     "order": {
@@ -39,12 +39,12 @@
     },
     "parentMessageId": {
       "type": "relation",
-      "relation": "oneToOne",
+      "relation": "manyToOne",
       "target": "api::inbox.inbox"
     },
     "user": {
       "type": "relation",
-      "relation": "oneToOne",
+      "relation": "manyToOne",
       "target": "plugin::users-permissions.user"
     },
     "direction": {
@@ -77,6 +77,17 @@
     "message_status": {
       "type": "string",
       "default": "new"
+    },
+    "attachments": {
+      "type": "media",
+      "multiple": true,
+      "required": false,
+      "allowedTypes": [
+        "images",
+        "files",
+        "videos",
+        "audios"
+      ]
     }
   }
 }

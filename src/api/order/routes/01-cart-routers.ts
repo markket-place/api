@@ -32,5 +32,36 @@ export default {
         auth: false,
       },
     },
+    {
+      method: 'GET',
+      path: '/orders/:uuid/inbox',
+      handler: 'order.getOrderInbox',
+      config: {
+        auth: false,
+      },
+    },
+    {
+      method: 'POST',
+      path: '/orders/:uuid/inbox',
+      handler: 'order.sendOrderInboxMessage',
+    },
+    {
+      method: 'POST',
+      path: '/orders/:uuid/notify',
+      handler: 'order.notifyBuyerOfOrderChange',
+    },
+    {
+      method: 'GET',
+      path: '/orders/:uuid/shipment',
+      handler: 'order.getOrderShipment',
+      config: {
+        auth: false,
+      },
+    },
+    {
+      method: 'POST',
+      path: '/orders/:uuid/shipment',
+      handler: 'order.saveOrderShipment',
+    },
   ],
 };

@@ -3,6 +3,7 @@
  */
 import Stripe from 'stripe';
 import { checkAvailability } from '../../../services/inventory';
+import { buildReceiptUrl } from '../../../services/receipt-url';
 
 const stripeClient = new Stripe(process.env.STRIPE_SECRET_KEY || '', {
   apiVersion: '2025-02-24.acacia' as Stripe.LatestApiVersion,
@@ -297,16 +298,17 @@ export default ({ strapi }: { strapi: any }) => ({
 
       const store = order.store as Record<string, any> | null;
       const baseUrl =
-        (ctx.request?.body?.redirect_to_url as string | undefined) ||
-        (store?.slug
-          ? `https://markket.place/${store.slug}`
-          : 'https://markket.place');
+        ((ctx.request?.body?.redirect_to_url as string | undefined) ||
+          (store?.slug ? `https://markket.place/${store.slug}` : 'https://markket.place')).replace(/\/$/, '');
 
       console.log(`markket:order:stripe:_link_for_store:${baseUrl}`, { store });
 
-      const separator = baseUrl.includes('?') ? '&' : '?';
-      const successUrl = `${baseUrl}/receipt${separator}order_id=${encodeURIComponent(order.uuid)}`;
-      const cancelUrl = `${baseUrl}/checkout${separator}order_id=${encodeURIComponent(order.uuid)}&canceled=1`;
+      const successUrl = buildReceiptUrl({
+        storeDomain: (ctx.request?.body?.redirect_to_url as string | undefined) ? baseUrl : null,
+        storeSlug: (ctx.request?.body?.redirect_to_url as string | undefined) ? null : store?.slug,
+        orderUuid: order.uuid,
+      });
+      const cancelUrl = `${baseUrl}/checkout?order_id=${encodeURIComponent(order.uuid)}&canceled=1`;
 
       let session: Stripe.Checkout.Session;
       try {

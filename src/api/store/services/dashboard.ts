@@ -125,16 +125,16 @@ export async function warmStoreStatsCache(storeId: string): Promise<void> {
 export async function getContentCounts(storeId: string): Promise<ContentCounts> {
   const [articles, pages, events, products] = await Promise.all([
     strapi.documents('api::article.article').count({
-      filters: { store: { documentId: storeId } }
+      filters: { store: { documentId: storeId }, publishedAt: { $notNull: true } }
     }),
     strapi.documents('api::page.page').count({
-      filters: { store: { documentId: storeId } }
+      filters: { store: { documentId: storeId }, publishedAt: { $notNull: true } }
     }),
     strapi.documents('api::event.event').count({
-      filters: { stores: { documentId: storeId } }
+      filters: { stores: { documentId: storeId }, publishedAt: { $notNull: true } }
     }),
     strapi.documents('api::product.product').count({
-      filters: { stores: { documentId: storeId } }
+      filters: { stores: { documentId: storeId }, publishedAt: { $notNull: true } }
     }),
   ]);
 
@@ -628,6 +628,7 @@ export async function getVisibilityFlags(
       filters: {
         store: { documentId: storeId },
         is_active: true,
+        publishedAt: { $notNull: true },
         slug: {
           $in: Object.values(MAGIC_SLUGS).flat()
         },
@@ -637,6 +638,7 @@ export async function getVisibilityFlags(
     strapi.documents('api::event.event').count({
       filters: {
         stores: { documentId: storeId },
+        publishedAt: { $notNull: true },
         $or: [
           {
             endDate: { $gte: now.toISOString() }
@@ -705,7 +707,7 @@ export async function getVisibilityFlags(
   const show_blog = resolveVisibility(
     navigationSettings.show_blog,
     hasBlogPage,
-    counts.articles > 0 || counts.pages > 0  // Show if has articles OR pages
+    counts.articles > 0
   );
 
   const show_events = resolveVisibility(
@@ -723,7 +725,7 @@ export async function getVisibilityFlags(
   const show_about = resolveVisibility(
     navigationSettings.show_about,
     hasAboutPage,
-    counts.pages > 0  // Show if has any pages
+    false
   );
 
   const show_newsletter = resolveVisibility(
@@ -735,7 +737,7 @@ export async function getVisibilityFlags(
   const show_home = resolveVisibility(
     navigationSettings.show_home,
     hasHomePage,
-    counts.pages > 0  // Show if has any pages
+    counts.pages > 0
   );
 
   const visibilityBySection = {
