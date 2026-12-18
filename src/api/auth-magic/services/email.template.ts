@@ -10,15 +10,15 @@ export const MagicLinkHTML = (email: string, url: string, store: any) => {
   const safeUrl = escapeHtmlText(url);
   const content = `
     <p style="margin:0 0 14px 0;">Hi <strong>${escapeHtmlText(email)}</strong>, use the secure link below to continue.</p>
-    <p style="margin:0 0 14px 0;font-family:'Courier New',Courier,monospace;font-size:12px;line-height:1.7;color:#71717a;word-break:break-all;">${safeUrl}</p>
+    <p style="margin:0 0 14px 0;font-family:'Courier New',Courier,monospace;font-size:12px;line-height:1.7;color:#5C616A;word-break:break-all;">${safeUrl}</p>
     <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:18px 0 6px 0;">
       <tr>
-        <td bgcolor="#18181b" style="border-radius:2px;">
+        <td bgcolor="#2547D0" style="border-radius:2px;">
           <a href="${safeUrl}" class="mk-btn" style="display:inline-block;padding:12px 22px;font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:bold;letter-spacing:0.8px;text-transform:uppercase;color:#ffffff;text-decoration:none;border-radius:2px;">Continue</a>
         </td>
       </tr>
     </table>
-    <p style="margin:16px 0 0 0;font-size:13px;line-height:1.7;color:#71717a;">This link stays valid for 15 minutes. If you did not request it, you can safely ignore this email.</p>
+    <p style="margin:16px 0 0 0;font-size:13px;line-height:1.7;color:#5C616A;">This link stays valid for 15 minutes. If you did not request it, you can safely ignore this email.</p>
   `;
   return emailLayout({ content, title: 'Sign in', store, label: storeName });
 };
@@ -35,12 +35,12 @@ export const AccountCreatedHTML = (email: string, store: Store) => {
     <p style="margin:0 0 14px 0;">${escapeHtmlText(customWelcome || 'Web publishing platform for nice people. Start by creating a store and adding some pictures.')}</p>
     <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:18px 0 6px 0;">
       <tr>
-        <td bgcolor="#18181b" style="border-radius:2px;">
+        <td bgcolor="#2547D0" style="border-radius:2px;">
           <a href="${escapeHtmlText(dashboardUrl)}" class="mk-btn" style="display:inline-block;padding:12px 22px;font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:bold;letter-spacing:0.8px;text-transform:uppercase;color:#ffffff;text-decoration:none;border-radius:2px;">Open dashboard</a>
         </td>
       </tr>
     </table>
-    <p style="margin:16px 0 0 0;font-size:13px;line-height:1.7;color:#71717a;">Questions? Reach us at <a href="mailto:markket@caliman.org" style="color:#18181b;">markket@caliman.org</a>.</p>
+    <p style="margin:16px 0 0 0;font-size:13px;line-height:1.7;color:#5C616A;">Questions? Reach us at <a href="mailto:markket@caliman.org" style="color:#2547D0;">markket@caliman.org</a>.</p>
   `;
   const title = `Welcome to ${store?.title || 'Markkët'}`;
   return emailLayout({ content, title, store });

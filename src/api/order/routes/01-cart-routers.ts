@@ -47,6 +47,14 @@ export default {
     },
     {
       method: 'POST',
+      path: '/orders/:uuid/inbox/reply',
+      handler: 'order.sendOrderInboxReply',
+      config: {
+        auth: false,
+      },
+    },
+    {
+      method: 'POST',
       path: '/orders/:uuid/notify',
       handler: 'order.notifyBuyerOfOrderChange',
     },

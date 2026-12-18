@@ -351,6 +351,13 @@ async function resolveUserIdByEmail(strapi: any, email?: string | null): Promise
 }
 
 
+/**
+ * Notify the store side about a new inbound message.
+ *
+ * TODO(v0.13+): forward the inbound thread to the owner's real email (Reply-To routed
+ * back to the thread) so they can reply from an iPhone mail client, and bridge the
+ * same event to the WhatsApp bot when ready. Today this only sends a summary notice.
+ */
 async function notifyStoreOfInboxMessage(params: {
   strapi: any;
   store: any;

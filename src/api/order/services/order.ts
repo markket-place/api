@@ -3,11 +3,90 @@
  */
 import { factories } from '@strapi/strapi';
 
+type ProductLookup = { documentId?: string } | null;
+
+/**
+ * Find a product by any identifier the client may send on an order line:
+ * product documentId / id, `stripe_price_id` (prices.stripe_id), `stripe_product_id` (product.sku).
+ */
+async function findProductForDetail(strapi: any, item: any, rawItem: any): Promise<ProductLookup> {
+  const refs = [
+    item?.product,
+    rawItem?.product,
+    rawItem?.product_document_id,
+    rawItem?.productDocumentId,
+    rawItem?.productId,
+    rawItem?.product_id,
+  ];
+
+  for (const candidate of refs) {
+    if (!candidate) continue;
+
+    let refValue: string | number | undefined;
+    if (typeof candidate === 'string' || typeof candidate === 'number') {
+      refValue = candidate;
+    } else if (typeof candidate === 'object') {
+      const firstConnect = Array.isArray(candidate.connect)
+        ? candidate.connect[0]
+        : candidate.connect;
+      refValue =
+        candidate.documentId ??
+        candidate.id ??
+        firstConnect?.documentId ??
+        firstConnect?.id;
+    }
+    if (!refValue) continue;
+
+    const numericId = Number(refValue);
+    const productRecord = await strapi.documents('api::product.product').findMany({
+      filters: {
+        $or: [
+          { documentId: { $eq: String(refValue) } },
+          ...(Number.isInteger(numericId) && numericId > 0 ? [{ id: { $eq: numericId } }] : []),
+        ],
+      },
+      fields: ['documentId'],
+      limit: 1,
+    });
+    if (productRecord?.[0]?.documentId) {
+      return productRecord[0];
+    }
+  }
+
+  const stripePriceId = String(
+    item?.stripe_price_id || rawItem?.stripe_price_id || item?.price_id || rawItem?.price_id || ''
+  ).trim();
+  if (stripePriceId) {
+    const byPrice = await strapi.documents('api::product.product').findMany({
+      filters: { prices: { stripe_id: { $eq: stripePriceId } } },
+      fields: ['documentId'],
+      limit: 1,
+    });
+    if (byPrice?.[0]?.documentId) {
+      return byPrice[0];
+    }
+  }
+
+  const stripeProductId = String(item?.stripe_product_id || rawItem?.stripe_product_id || '').trim();
+  if (stripeProductId) {
+    const bySku = await strapi.documents('api::product.product').findMany({
+      filters: { sku: { $eq: stripeProductId } },
+      fields: ['documentId'],
+      limit: 1,
+    });
+    if (bySku?.[0]?.documentId) {
+      return bySku[0];
+    }
+  }
+
+  return null;
+}
+
 export async function resolveDetailsProductRelations(
   strapi: any,
   sanitizedDetails: unknown,
   rawDetails: unknown
-): Promise<unknown> {
+): Promise<any> {
   if (!Array.isArray(sanitizedDetails)) {
     return sanitizedDetails;
   }
@@ -25,59 +104,14 @@ export async function resolveDetailsProductRelations(
           ? rawList[index]
           : {};
 
-      const candidate =
-        item.product ??
-        rawItem.product ??
-        rawItem.product_documentId ??
-        rawItem.productDocumentId ??
-        rawItem.productId ??
-        rawItem.product_id;
-
-      if (!candidate) {
-        return item;
-      }
-
-      let refValue: string | number | undefined;
-      if (typeof candidate === 'string' || typeof candidate === 'number') {
-        refValue = candidate;
-      } else if (typeof candidate === 'object') {
-        const obj = candidate as any;
-        const firstConnect = Array.isArray(obj.connect)
-          ? obj.connect[0]
-          : obj.connect;
-        refValue =
-          obj.documentId ??
-          obj.id ??
-          firstConnect?.documentId ??
-          firstConnect?.id;
-      }
-
-      if (!refValue) {
-        return item;
-      }
-
-      const numericId = Number(refValue);
-      const productRecord = await strapi.db
-        .query('api::product.product')
-        .findOne({
-          where: {
-            $or: [
-              { documentId: String(refValue) },
-              ...(Number.isInteger(numericId) && numericId > 0
-                ? [{ id: numericId }]
-                : []),
-            ],
-          },
-          select: ['id', 'documentId'],
-        });
-
-      if (!productRecord?.documentId) {
+      const product = await findProductForDetail(strapi, item, rawItem);
+      if (!product?.documentId) {
         return item;
       }
 
       return {
         ...item,
-        product: productRecord.documentId,
+        product: product.documentId,
       };
     })
   );

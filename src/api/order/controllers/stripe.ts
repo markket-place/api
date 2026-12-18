@@ -4,6 +4,7 @@
 import Stripe from 'stripe';
 import { checkAvailability } from '../../../services/inventory';
 import { buildReceiptUrl } from '../../../services/receipt-url';
+import { resolveDetailsProductRelations } from '../services/order';
 
 const stripeClient = new Stripe(process.env.STRIPE_SECRET_KEY || '', {
   apiVersion: '2025-02-24.acacia' as Stripe.LatestApiVersion,
@@ -188,9 +189,47 @@ export default ({ strapi }: { strapi: any }) => ({
         return ctx.notFound('Order not found');
       }
 
-      const details = Array.isArray(order.details) ? order.details : [];
+      let details = Array.isArray(order.details) ? order.details : [];
       if (details.length === 0) {
         return ctx.badRequest('Order has no items in details');
+      }
+
+      // Heal lines whose product relation wasn't saved when the order was created
+      // (e.g. guest orders that only send stripe_price_id / stripe_product_id).
+      if (details.some((item: any) => !item?.product)) {
+        const resolved = await resolveDetailsProductRelations(strapi, details, details);
+        if (Array.isArray(resolved)) {
+          details = resolved as any[];
+          try {
+            await strapi.documents('api::order.order').update({
+              documentId: order.documentId,
+              data: { details: resolved as any },
+            });
+            order = { ...order, details: resolved };
+          } catch (error: any) {
+            strapi.log.warn('[order.stripe.createLink] could not persist resolved product links', {
+              orderUuid: order.uuid,
+              error: error?.message,
+            });
+          }
+        }
+      }
+
+      // Re-populate products on those lines so availability/shipping rules can read them.
+      const unresolvedProductIds = details
+        .map((item: any) => (typeof item?.product === 'string' ? item.product : null))
+        .filter(Boolean);
+      if (unresolvedProductIds.length > 0) {
+        const products = await strapi.documents('api::product.product').findMany({
+          filters: { documentId: { $in: unresolvedProductIds } },
+          populate: ['extensions', 'prices'],
+        });
+        const byDocId = new Map((products as any[]).map((product) => [product.documentId, product]));
+        details = details.map((item: any) => {
+          const docId = typeof item?.product === 'string' ? item.product : null;
+          const product = docId ? byDocId.get(docId) : null;
+          return product ? { ...item, product } : item;
+        });
       }
 
       // Block checkout when stock, availability, or shipping rules fail.

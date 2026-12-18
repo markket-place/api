@@ -58,6 +58,23 @@ Returns inbox messages for an order (thread keyed by `order::<documentId>`).
 
 Store-side message to the buyer for an order. Requires a logged-in user with store access.
 
+## POST /api/orders/:uuid/inbox/reply
+
+Guest/buyer reply on the order thread. Public (uuid-keyed, same capability model as `GET /api/orders/:uuid`): no account required.
+
+**request.body:**
+
+```JSON
+{
+  "data": {
+    "message": "Thanks, got it!",
+    "attachmentIds": [12]
+  }
+}
+```
+
+Stores an `incoming` message on the order thread and notifies the store side (owner + store users + store support/reply-to email).
+
 **request.body:**
 
 ```JSON
