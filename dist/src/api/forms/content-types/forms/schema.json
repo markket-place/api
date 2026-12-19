@@ -1,0 +1,40 @@
+{
+    "kind": "collectionType",
+    "collectionName": "form",
+    "info": {
+        "singularName": "forms",
+        "pluralName": "form",
+        "displayName": "Forms "
+    },
+    "options": {
+        "comment": ""
+    },
+    "attributes": {
+        "name": {
+            "type": "string",
+            "required": true
+        },
+        "message": {
+            "type": "text"
+        },
+        "structure": {
+            "type": "json",
+            "required": true
+        },
+        "seo": {
+            "type": "component",
+            "repeatable": false,
+            "pluginOptions": {
+                "i18n": {
+                    "localized": true
+                }
+            },
+            "component": "common.seo"
+        },
+        "store": {
+            "type": "relation",
+            "relation": "manyToOne",
+            "target": "api::store.store"
+        }
+    }
+}

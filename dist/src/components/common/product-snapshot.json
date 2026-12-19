@@ -1,0 +1,45 @@
+{
+    "collectionName": "components_common_product_snapshots",
+    "info": {
+        "displayName": "Product Snapshot",
+        "icon": "clock"
+    },
+    "options": {},
+    "attributes": {
+        "name": {
+            "type": "string"
+        },
+        "product": {
+            "type": "relation",
+            "relation": "oneToOne",
+            "target": "api::product.product"
+        },
+        "quantity": {
+            "type": "integer"
+        },
+        "unit_price": {
+            "label": "Unit Price",
+            "type": "decimal"
+        },
+        "total_price": {
+            "label": "Total Price",
+            "type": "decimal"
+        },
+        "short_description": {
+            "type": "string"
+        },
+        "stripe_price_id": {
+            "type": "string",
+            "required": false,
+            "unique": false,
+            "configurable": false,
+            "description": "External Stripe price ID, optional for Stripe reconciliation, should be equal to Price_document_id.Stripe_id"
+        },
+        "stripe_product_id": {
+            "type": "string"
+        },
+        "currency": {
+            "type": "string"
+        }
+    }
+}

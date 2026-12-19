@@ -1,0 +1,138 @@
+{
+    "kind": "collectionType",
+    "collectionName": "up_users",
+    "info": {
+        "name": "user",
+        "description": "",
+        "singularName": "user",
+        "pluralName": "users",
+        "displayName": "User"
+    },
+    "options": {
+        "draftAndPublish": false
+    },
+    "attributes": {
+        "username": {
+            "type": "string",
+            "minLength": 3,
+            "unique": true,
+            "configurable": false,
+            "required": true
+        },
+        "email": {
+            "type": "email",
+            "minLength": 6,
+            "configurable": false,
+            "required": true
+        },
+        "provider": {
+            "type": "string",
+            "configurable": false
+        },
+        "password": {
+            "type": "password",
+            "minLength": 6,
+            "configurable": false,
+            "private": true,
+            "searchable": false
+        },
+        "resetPasswordToken": {
+            "type": "string",
+            "configurable": false,
+            "private": true,
+            "searchable": false
+        },
+        "confirmationToken": {
+            "type": "string",
+            "configurable": false,
+            "private": true,
+            "searchable": false
+        },
+        "confirmed": {
+            "type": "boolean",
+            "default": false,
+            "configurable": false
+        },
+        "blocked": {
+            "type": "boolean",
+            "default": false,
+            "configurable": false
+        },
+        "role": {
+            "type": "relation",
+            "relation": "manyToOne",
+            "target": "plugin::users-permissions.role",
+            "inversedBy": "users",
+            "configurable": false
+        },
+        "uuid": {
+            "type": "uid"
+        },
+        "stores": {
+            "type": "relation",
+            "relation": "manyToMany",
+            "target": "api::store.store",
+            "mappedBy": "users"
+        },
+        "owned_stores": {
+            "type": "relation",
+            "relation": "oneToMany",
+            "target": "api::store.store",
+            "mappedBy": "owner"
+        },
+        "store_memberships": {
+            "type": "relation",
+            "relation": "oneToMany",
+            "target": "api::store-membership.store-membership",
+            "mappedBy": "user"
+        },
+        "rsvps": {
+            "type": "relation",
+            "relation": "oneToMany",
+            "target": "api::rsvp.rsvp",
+            "mappedBy": "user"
+        },
+        "bio": {
+            "type": "text",
+            "maxLength": 500,
+            "configurable": false
+        },
+        "avatar": {
+            "type": "media",
+            "multiple": false,
+            "required": false,
+            "allowedTypes": [
+                "images"
+            ],
+            "configurable": false
+        },
+        "displayName": {
+            "type": "string",
+            "minLength": 2,
+            "configurable": false
+        },
+        "phone": {
+            "type": "string",
+            "configurable": false
+        },
+        "preferredChannel": {
+            "type": "enumeration",
+            "enum": [
+                "email",
+                "sms",
+                "whatsapp"
+            ],
+            "default": "email",
+            "configurable": false
+        },
+        "lastChannelUsed": {
+            "type": "enumeration",
+            "enum": [
+                "email",
+                "sms",
+                "whatsapp"
+            ],
+            "configurable": false
+        }
+    }
+}
