@@ -10,6 +10,7 @@ import {
   notifyBuyerOfOrderChangeService,
   saveOrderShipmentService,
   sendOrderInboxMessageService,
+  sendOrderInboxReplyService,
 } from '../services/order-extras';
 
 const ALLOWED_ORDER_STATUSES = new Set([
@@ -426,6 +427,24 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
     } catch (error: any) {
       strapi.log.error('[order] sendOrderInboxMessage failed', error);
       return ctx.internalServerError('Failed to send order message');
+    }
+  },
+
+  async sendOrderInboxReply(ctx: any) {
+    try {
+      const uuid = String(ctx.params?.uuid || '').trim();
+      if (!uuid) return ctx.badRequest('Missing order uuid');
+      const result = await sendOrderInboxReplyService({
+        uuid,
+        body: ctx.request?.body || {},
+      });
+      if (result.status === 'not_found') return ctx.notFound('Order not found');
+      if (result.status === 'bad_request') return ctx.badRequest(result.error);
+      if (result.status === 'rate_limited') return ctx.tooManyRequests(result.error);
+      return ctx.send(result);
+    } catch (error: any) {
+      strapi.log.error('[order] sendOrderInboxReply failed', error);
+      return ctx.internalServerError('Failed to send reply');
     }
   },
 

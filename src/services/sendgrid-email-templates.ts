@@ -51,7 +51,7 @@ function button(href: string, label: string): string {
   return `
     <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:18px 0 6px 0;">
       <tr>
-        <td bgcolor="#18181b" style="border-radius:2px;">
+        <td bgcolor="#2547D0" style="border-radius:2px;">
           <a href="${escapeHtml(href)}" style="display:inline-block;padding:12px 22px;font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:bold;letter-spacing:0.8px;text-transform:uppercase;color:#ffffff;text-decoration:none;border-radius:2px;">${escapeHtml(label)}</a>
         </td>
       </tr>
@@ -100,8 +100,8 @@ export function buildWelcomeEmailHtml(input: BuildWelcomeEmailHtmlInput): string
       <li>Events, launches, and key updates from the store</li>
       <li>Useful stuff only: no spam, no filler</li>
     </ul>
-    <p style="margin:0 0 14px 0;font-size:15px;line-height:1.7;">Need a hand? Reach us at <a href="${supportMailto}" style="color:#18181b;">${safeSupportEmail}</a>.</p>
-    ${safeUnsubscribeUrl ? `<p style="margin:0 0 8px 0;font-size:13px;color:#71717a;">Don't want these emails? <a href="${safeUnsubscribeUrl}" style="color:#71717a;">Manage your subscription</a>.</p>` : ''}
+    <p style="margin:0 0 14px 0;font-size:15px;line-height:1.7;">Need a hand? Reach us at <a href="${supportMailto}" style="color:#2547D0;">${safeSupportEmail}</a>.</p>
+    ${safeUnsubscribeUrl ? `<p style="margin:0 0 8px 0;font-size:13px;color:#5C616A;">Don't want these emails? <a href="${safeUnsubscribeUrl}" style="color:#5C616A;">Manage your subscription</a>.</p>` : ''}
     ${button(safeStoreDomain, 'Visit store')}
   `;
 
@@ -134,9 +134,9 @@ export function buildInviteEmailHtml(input: BuildInviteEmailHtmlInput): string {
       ? (safeInvitedBy ? `<strong>${safeInvitedBy}</strong> sent you a fresh invite link.` : 'A fresh invite link is ready for you.')
       : (safeInvitedBy ? `<strong>${safeInvitedBy}</strong> invited you to help manage this store on Markketplace.` : 'You are invited to help manage this store on Markketplace.')}</p>
     ${safeMagicLink ? button(safeMagicLink, isResend ? 'Open new invite link' : 'Verify invite and continue') : ''}
-    ${safeMagicLink ? `<p style="margin:0 0 14px 0;font-size:13px;color:#71717a;word-break:break-all;">${safeMagicLink}</p>` : ''}
-    <p style="margin:0 0 8px 0;font-size:13px;color:#71717a;">This invite expires in 24 hours and can only be used once.</p>
-    <p style="margin:0;font-size:13px;color:#71717a;">If you weren't expecting this, you can safely ignore it.</p>
+    ${safeMagicLink ? `<p style="margin:0 0 14px 0;font-size:13px;color:#5C616A;word-break:break-all;">${safeMagicLink}</p>` : ''}
+    <p style="margin:0 0 8px 0;font-size:13px;color:#5C616A;">This invite expires in 24 hours and can only be used once.</p>
+    <p style="margin:0;font-size:13px;color:#5C616A;">If you weren't expecting this, you can safely ignore it.</p>
   `;
 
   return emailLayout({
@@ -176,7 +176,7 @@ export function buildStoreOwnerCongratsEmailHtml(input: BuildStoreOwnerCongratsE
     </ul>
     <p style="margin:0 0 14px 0;">${escapeHtmlWithBreaks(adviceLine || defaultAdvice)}</p>
     ${button(EMAIL_DEFAULTS.APP_URL, 'Open Markketplace')}
-    <p style="margin:0;font-size:13px;color:#71717a;">Need help? Reply anytime to <a href="mailto:${EMAIL_DEFAULTS.SUPPORT_EMAIL}" style="color:#71717a;">${EMAIL_DEFAULTS.SUPPORT_EMAIL}</a>.</p>
+    <p style="margin:0;font-size:13px;color:#5C616A;">Need help? Reply anytime to <a href="mailto:${EMAIL_DEFAULTS.SUPPORT_EMAIL}" style="color:#5C616A;">${EMAIL_DEFAULTS.SUPPORT_EMAIL}</a>.</p>
   `;
 
   return emailLayout({
@@ -211,7 +211,7 @@ export function buildInviteAcceptedEmailHtml(input: BuildInviteAcceptedEmailHtml
       <li>Upload media and update store content</li>
     </ul>
     ${button(EMAIL_DEFAULTS.APP_URL, 'Open dashboard')}
-    <p style="margin:0;font-size:13px;color:#71717a;">If you weren't expecting this access, reply and we'll sort it out.</p>
+    <p style="margin:0;font-size:13px;color:#5C616A;">If you weren't expecting this access, reply and we'll sort it out.</p>
   `;
 
   return emailLayout({

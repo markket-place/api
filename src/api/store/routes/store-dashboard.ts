@@ -77,5 +77,14 @@ export default {
         middlewares: [],
       },
     },
+    {
+      method: 'POST',
+      path: '/stores/:id/visibility/recompute',
+      handler: 'store.recomputeVisibilityFlags',
+      config: {
+        policies: [],
+        middlewares: [],
+      },
+    },
   ],
 };

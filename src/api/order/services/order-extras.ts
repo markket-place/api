@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { checkStoreAccess } from '../../../services/api-auth';
+import { checkRateLimit } from '../../tienda/helpers';
 import { buildReceiptUrl } from '../../../services/receipt-url';
 import {
   escapeHtmlText,
@@ -28,7 +29,7 @@ const SHIPMENT_FIELDS = [
 async function findOrderByUuid(uuid: string) {
   const orders = await strapi.documents(ORDER_UID).findMany({
     filters: { uuid: { $eq: uuid } },
-    populate: ['store', 'store.settings', 'shipping_address', 'buyer', 'shipments'],
+    populate: ['store', 'store.settings', 'store.owner', 'store.users', 'shipping_address', 'buyer', 'shipments'],
     limit: 1,
   });
   return (orders as any[])?.[0] || null;
@@ -105,8 +106,8 @@ function serializeShipment(shipment: any) {
 
 function receiptFooterHtml(order: any): string {
   return `
-    <p style="margin:0 0 6px 0;font-size:13px;color:#71717a;">Order ${escapeHtmlText(order.uuid)}</p>
-    <p style="margin:0 0 6px 0;"><a href="${getReceiptUrl(order)}" style="color:#18181b;font-weight:bold;">View your receipt and reply</a></p>
+    <p style="margin:0 0 6px 0;font-size:13px;color:#5C616A;">Order ${escapeHtmlText(order.uuid)}</p>
+    <p style="margin:0 0 6px 0;"><a href="${getReceiptUrl(order)}" style="color:#2547D0;font-weight:bold;">View your receipt and reply</a></p>
   `;
 }
 
@@ -120,7 +121,7 @@ function shipmentDetailsHtml(shipment: any): string {
   if (shipment.carrier) lines.push(row('Carrier', shipment.carrier));
   if (shipment.trackingCode) lines.push(row('Tracking', shipment.trackingCode));
   if (shipment.trackingLink) {
-    lines.push(`<p style="margin:0 0 8px 0;"><a href="${escapeHtmlText(shipment.trackingLink)}" style="color:#18181b;font-weight:bold;">Track package</a></p>`);
+    lines.push(`<p style="margin:0 0 8px 0;"><a href="${escapeHtmlText(shipment.trackingLink)}" style="color:#2547D0;font-weight:bold;">Track package</a></p>`);
   }
   if (shipment.estimatedDeliveryDate) lines.push(row('Estimated delivery', shipment.estimatedDeliveryDate));
   return lines.join('');
@@ -265,6 +266,140 @@ export async function sendOrderInboxMessageService(params: {
       sent: !isDraft,
     },
   };
+}
+
+/**
+ * Guest/buyer reply on an order thread, keyed by the order uuid.
+ * The uuid is the capability (same model as GET /orders/:uuid): no account required.
+ */
+export async function sendOrderInboxReplyService(params: {
+  uuid: string;
+  body: Record<string, any>;
+}) {
+  const { uuid, body } = params;
+
+  // Public endpoint keyed by uuid: throttle per order to limit abuse.
+  const limit = checkRateLimit(`order-inbox-reply:${uuid}`, 10);
+  if (!limit.allowed) {
+    return { status: 'rate_limited' as const, error: 'Too many messages, try again shortly' };
+  }
+
+  const order = await findOrderByUuid(uuid);
+  if (!order) return { status: 'not_found' as const };
+
+  const message = String(body?.message || body?.text || '').trim();
+  if (!message) return { status: 'bad_request' as const, error: 'message is required' };
+  if (message.length > 5000) return { status: 'bad_request' as const, error: 'message is too long' };
+
+  const buyerEmail = getBuyerEmail(order);
+  if (!buyerEmail) return { status: 'bad_request' as const, error: 'Order has no buyer email' };
+
+  const store = order.store || {};
+  const storeMailbox = getStoreMailbox(store);
+  const subject = `Re: Order ${String(order.uuid).slice(0, 8)}`;
+  const threadKey = getOrderThreadKey(order);
+  const now = new Date().toISOString();
+
+  // Public replies do not attach arbitrary uploads: uploads are not owned by the order.
+  const record = await strapi.documents(INBOX_UID).create({
+    data: {
+      name: subject,
+      message,
+      email: buyerEmail,
+      store: store.documentId ? { connect: [{ documentId: store.documentId }] } : undefined,
+      order: { connect: [{ documentId: order.documentId }] },
+      direction: 'incoming',
+      threadKey,
+      routingKey: store.slug || null,
+      fromAddress: buyerEmail,
+      toAddress: storeMailbox,
+      metadata: {
+        source: 'order-inbox-buyer',
+        threadKey,
+        routingKey: store.slug || null,
+        subject,
+        rawTo: storeMailbox,
+        rawFrom: buyerEmail,
+        receivedAt: now,
+        sentAt: now,
+        envelopeFrom: buyerEmail,
+        envelopeTo: storeMailbox,
+      },
+      message_status: 'new',
+    },
+  } as any);
+
+  if (record?.documentId) {
+    await strapi.documents(INBOX_UID).publish({ documentId: record.documentId });
+  }
+
+  // Notify the store side (owner + store settings addresses).
+  // TODO(v0.13+): forward the buyer reply as a replyable email thread (iPhone client)
+  // and/or WhatsApp bot message so the owner can answer without opening the inbox.
+  const recipients = await getStoreNotificationEmails(store);
+  if (recipients.length > 0) {
+    const html = emailLayout({
+      title: subject,
+      label: null,
+      store,
+      content: `
+        <p style="margin:0 0 14px 0;">New message from <strong>${escapeHtmlText(buyerEmail)}</strong> on their order:</p>
+        <p style="margin:0 0 14px 0;white-space:pre-wrap;">${escapeHtmlText(message)}</p>
+        ${receiptFooterHtml(order)}
+      `,
+    });
+
+    await sendTransactionalEmail(strapi, {
+      to: recipients,
+      replyTo: buyerEmail,
+      subject: `${store.title || 'Markkët'}: ${subject}`,
+      text: message,
+      html,
+    }, 'order-inbox buyer reply notification');
+  }
+
+  return {
+    status: 'success' as const,
+    data: {
+      message: serializeMessage(record),
+      sent: true,
+    },
+  };
+}
+
+async function getStoreNotificationEmails(store: any): Promise<string[]> {
+  const emails = new Set<string>();
+  try {
+    if (store?.owner?.documentId || store?.owner?.id) {
+      const owner = await strapi.documents('plugin::users-permissions.user').findMany({
+        filters: {
+          $or: [
+            ...(store.owner.documentId ? [{ documentId: { $eq: store.owner.documentId } }] : []),
+            ...(store.owner.id ? [{ id: { $eq: Number(store.owner.id) } }] : []),
+          ],
+        },
+        fields: ['email'],
+        limit: 1,
+      });
+      const ownerEmail = normalizeEmail(owner?.[0]?.email);
+      if (ownerEmail) emails.add(ownerEmail);
+    }
+  } catch {
+    // non-fatal
+  }
+
+  const storeUsers = Array.isArray(store?.users) ? store.users : [];
+  for (const user of storeUsers) {
+    const email = normalizeEmail(user?.email);
+    if (email) emails.add(email);
+  }
+
+  const supportEmail = normalizeEmail(store?.settings?.support_email);
+  if (supportEmail) emails.add(supportEmail);
+  const replyToEmail = normalizeEmail(store?.settings?.reply_to_email);
+  if (replyToEmail) emails.add(replyToEmail);
+
+  return Array.from(emails);
 }
 
 /**

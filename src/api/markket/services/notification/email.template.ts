@@ -74,18 +74,18 @@ function resolveTheme(store?: Store): EmailTheme {
   const branding = store?.settings?.branding || {};
 
   return {
-    shellBackground: emailTheme.backgroundColor || branding.backgroundColor || '#f4f4f5',
-    cardBackground: emailTheme.cardBackgroundColor || branding.cardBackgroundColor || '#ffffff',
-    panelBackground: emailTheme.panelBackgroundColor || branding.panelBackgroundColor || '#fafafa',
-    textColor: emailTheme.textColor || branding.textColor || '#18181b',
-    mutedTextColor: emailTheme.mutedTextColor || branding.mutedTextColor || '#71717a',
-    primaryColor: emailTheme.primaryColor || branding.primaryColor || '#18181b',
-    secondaryColor: emailTheme.secondaryColor || branding.secondaryColor || '#3f3f46',
-    tertiaryColor: emailTheme.tertiaryColor || branding.tertiaryColor || '#a1a1aa',
-    borderColor: emailTheme.borderColor || branding.borderColor || '#e4e4e7',
-    inkBackground: emailTheme.inkBackground || branding.inkBackground || '#18181b',
-    softSecondaryBackground: emailTheme.softSecondaryBackground || branding.softSecondaryBackground || '#f4f4f5',
-    softTertiaryBackground: emailTheme.softTertiaryBackground || branding.softTertiaryBackground || '#f4f4f5',
+    shellBackground: emailTheme.backgroundColor || branding.backgroundColor || '#FAF9F7',
+    cardBackground: emailTheme.cardBackgroundColor || branding.cardBackgroundColor || '#FFFFFF',
+    panelBackground: emailTheme.panelBackgroundColor || branding.panelBackgroundColor || '#F2F1EE',
+    textColor: emailTheme.textColor || branding.textColor || '#1B1D21',
+    mutedTextColor: emailTheme.mutedTextColor || branding.mutedTextColor || '#8A8F98',
+    primaryColor: emailTheme.primaryColor || branding.primaryColor || '#2547D0',
+    secondaryColor: emailTheme.secondaryColor || branding.secondaryColor || '#5E97C4',
+    tertiaryColor: emailTheme.tertiaryColor || branding.tertiaryColor || '#8FC1E8',
+    borderColor: emailTheme.borderColor || branding.borderColor || '#E4E3DF',
+    inkBackground: emailTheme.inkBackground || branding.inkBackground || '#1B1D21',
+    softSecondaryBackground: emailTheme.softSecondaryBackground || branding.softSecondaryBackground || '#EAF4FB',
+    softTertiaryBackground: emailTheme.softTertiaryBackground || branding.softTertiaryBackground || '#E8EEFB',
   };
 }
 
@@ -98,7 +98,7 @@ function renderEyebrow(text: string, theme: EmailTheme): string {
 }
 
 function renderButton(label: string, href: string, theme: EmailTheme, fill: 'primary' | 'secondary' = 'primary'): string {
-  const background = fill === 'secondary' ? '#ffffff' : theme.primaryColor;
+  const background = fill === 'secondary' ? theme.cardBackground : theme.primaryColor;
   const color = fill === 'secondary' ? theme.textColor : '#ffffff';
   const border = fill === 'secondary' ? `border:1px solid ${theme.borderColor};` : '';
   return `
