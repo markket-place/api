@@ -58,23 +58,6 @@ Returns inbox messages for an order (thread keyed by `order::<documentId>`).
 
 Store-side message to the buyer for an order. Requires a logged-in user with store access.
 
-## POST /api/orders/:uuid/inbox/reply
-
-Guest/buyer reply on the order thread. Public (uuid-keyed, same capability model as `GET /api/orders/:uuid`): no account required.
-
-**request.body:**
-
-```JSON
-{
-  "data": {
-    "message": "Thanks, got it!",
-    "attachmentIds": [12]
-  }
-}
-```
-
-Stores an `incoming` message on the order thread and notifies the store side (owner + store users + store support/reply-to email).
-
 **request.body:**
 
 ```JSON
@@ -87,7 +70,23 @@ Stores an `incoming` message on the order thread and notifies the store side (ow
 }
 ```
 
-Sends an email to the buyer with a link to `/{store_slug}/receipt?order_id={uuid}` and stores the message in the order inbox.
+Sends an email to the buyer with a link to `/{store_slug}/receipt?order_id={uuid}` and stores the message in the order inbox. `draft: true` saves without sending or emailing.
+
+## POST /api/orders/:uuid/inbox/reply
+
+Guest/buyer reply on the order thread. Public (uuid-keyed, same capability model as `GET /api/orders/:uuid`): no account required.
+
+**request.body:**
+
+```JSON
+{
+  "data": {
+    "message": "Thanks, got it!"
+  }
+}
+```
+
+Stores an `incoming` message on the order thread and notifies the store side (owner + store users + store support/reply-to email). Attachments are not accepted on this public route. Rate limited to 10 messages/minute per order uuid.
 
 ## GET /api/orders/:uuid/shipment
 
@@ -147,3 +146,37 @@ Upload one file for a message. Requires a logged-in user. Multipart form with fi
 Returns `{ "data": { "id": 12, "name": "label.pdf", "url": "...", "mime": "application/pdf" } }`.
 
 Pass the returned id in `attachmentIds` when sending via `POST /api/inbox/outbound`, `POST /api/inbox/thread/:threadId/outbound`, or `POST /api/orders/:uuid/inbox`. Attachments are stored on the inbox message, included in the outgoing email, and returned in inbox/thread responses.
+
+---
+
+# Store visibility flags & content counts
+
+`GET /api/stores/:id/visibility` (public) returns section flags computed from published content:
+
+- `show_blog` — at least one **published** article (or a published, active page with a blog magic slug: `blog`, `articles`, `articulos`, `noticias`).
+- `show_shop` — at least one **published** product that is not `is_active: false` (or a shop magic page).
+- `show_events` — at least one **published** event that is not `is_active: false` (or an events magic page).
+- `show_about` — published, active page with an about magic slug (`about`, `acerca`, `sobre`, `nosotros`).
+- `show_newsletter` — published, active page with a newsletter magic slug (`newsletter`, `subscribe`, `suscribirse`).
+- `show_home` — published, active page with a home magic slug (`home`, `inicio`, `portada`) or any published page.
+
+`is_active` is treated as active when `true` or unset (`null`); only an explicit `false` hides content. Drafts never count.
+
+Results are cached in `store_metas` with an algorithm version and a 30-minute TTL. Content/store changes invalidate the cache automatically.
+
+## POST /api/stores/:id/visibility/recompute
+
+Rebuild the store's cached flags immediately. Requires a logged-in user with store access.
+
+```bash
+curl -X POST "$API/stores/<store>/visibility/recompute" -H "Authorization: Bearer <jwt>"
+```
+
+Bulk rebuild for all stores (local script, boots Strapi):
+
+```bash
+node scripts/recompute-store-meta.js
+STORE_REF=my-store-slug node scripts/recompute-store-meta.js
+```
+
+A migration (`20261218120000-reset-store-meta-visibility-cache.js`) also clears stale cached flags from before the fix, so the next visibility read recomputes automatically.

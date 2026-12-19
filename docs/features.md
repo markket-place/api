@@ -24,14 +24,15 @@
 - [ ] api: process inbout markket.place
 - [ ] api: receive form data and send an email to store owner
 - [ ] api: order notifies store.user.email or store.notifications_email
+- [ ] config: clean up general config objects, urls, colors
+- [ ] api: forward email to store owner / notify them, so they could reply directly from their inbox - iphone when ready
 
 ### v.0.12.0
 
 - [x] api: emails uses the colors in the homepage
 - [x] api: guest can reply to order.inbox via uuid
-- [ ] config: clean up general config objects, urls, colors
-- [ ] api: forward email to store owner / notify them, so they could reply directly from their inbox - iphone when ready
 - [x] api: hotfix, product association creating order
+- [x] api: hotfix, show_content calc bug
 
 ### v0.11.1
 

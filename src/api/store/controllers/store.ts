@@ -541,6 +541,36 @@ export default factories.createCoreController('api::store.store', ({ strapi }) =
   },
 
   /**
+   * POST /api/stores/:id/visibility/recompute
+   * Recalculate store_meta visibility flags now (store access required).
+   */
+  async recomputeVisibilityFlags(ctx: any) {
+    const { id } = ctx.params;
+    const storeId = await resolveStoreDocumentId(strapi, id);
+    if (!storeId) return ctx.notFound('Store not found');
+
+    const user = ctx.state?.user;
+    if (!user?.id) return ctx.unauthorized('Authentication required');
+
+    const access = await checkStoreAccess(strapi, user.id, storeId);
+    if (!access?.hasAccess) return ctx.forbidden('Store access denied');
+
+    try {
+      const flags = await getVisibilityFlags(storeId, {
+        hasAccess: access.hasAccess,
+        isAdmin: access.isAdmin,
+        isOwner: access.isOwner,
+        user,
+      }, { force: true });
+      const { _debug, ...publicFlags } = flags as any;
+      return ctx.send({ data: publicFlags });
+    } catch (error: any) {
+      console.error('[STORE_CONTROLLER] Visibility recompute failed:', error?.message);
+      return ctx.internalServerError('Failed to recompute visibility flags');
+    }
+  },
+
+  /**
    * GET /api/stores/:id/visibility
    * Get UI visibility flags
    * PUBLIC: Used for conditional rendering

@@ -122,19 +122,28 @@ export async function warmStoreStatsCache(storeId: string): Promise<void> {
 /**
  * Get content counts for a store
  */
+const ACTIVE_OR_UNSET = () => ({
+  $or: [{ is_active: true }, { is_active: { $null: true } }],
+});
+
 export async function getContentCounts(storeId: string): Promise<ContentCounts> {
   const [articles, pages, events, products] = await Promise.all([
+    // `status: 'published'` is required in Strapi v5: documents queries default to draft.
     strapi.documents('api::article.article').count({
-      filters: { store: { documentId: storeId }, publishedAt: { $notNull: true } }
+      status: 'published',
+      filters: { store: { documentId: storeId } },
     }),
     strapi.documents('api::page.page').count({
-      filters: { store: { documentId: storeId }, publishedAt: { $notNull: true } }
+      status: 'published',
+      filters: { store: { documentId: storeId }, ...ACTIVE_OR_UNSET() },
     }),
     strapi.documents('api::event.event').count({
-      filters: { stores: { documentId: storeId }, publishedAt: { $notNull: true } }
+      status: 'published',
+      filters: { stores: { documentId: storeId }, ...ACTIVE_OR_UNSET() },
     }),
     strapi.documents('api::product.product').count({
-      filters: { stores: { documentId: storeId }, publishedAt: { $notNull: true } }
+      status: 'published',
+      filters: { stores: { documentId: storeId }, ...ACTIVE_OR_UNSET() },
     }),
   ]);
 
@@ -526,6 +535,9 @@ const MAGIC_SLUGS = {
 
 const VISIBILITY_CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes
 
+// Bump when the visibility algorithm changes so old cached store_meta rows recompute.
+export const VISIBILITY_ALGORITHM_VERSION = 2;
+
 /**
  * Persist computed visibility flags to store_metas (fire-and-forget).
  */
@@ -580,7 +592,8 @@ async function persistStoreMeta(storeId: string, flags: Record<string, any>): Pr
  */
 export async function getVisibilityFlags(
   storeId: string,
-  accessContext?: { hasAccess?: boolean; isAdmin?: boolean; isOwner?: boolean; user?: any }
+  accessContext?: { hasAccess?: boolean; isAdmin?: boolean; isOwner?: boolean; user?: any },
+  options: { force?: boolean } = {}
 ) {
   console.log('[DASHBOARD] visibility flags', { storeId: storeId.substring(0, 10) + '...' });
 
@@ -591,7 +604,8 @@ export async function getVisibilityFlags(
       limit: 1,
     });
     const row = cached?.[0] as any;
-    if (row?.summary?.generated_at) {
+    const cacheVersion = row?.summary?.algorithm_version;
+    if (row?.summary?.generated_at && !options.force && cacheVersion === VISIBILITY_ALGORITHM_VERSION) {
       const ageMs = Date.now() - new Date(row.summary.generated_at).getTime();
       if (ageMs >= 0 && ageMs <= VISIBILITY_CACHE_TTL_MS) {
         return {
@@ -625,10 +639,10 @@ export async function getVisibilityFlags(
       populate: ['settings', 'settings.navigation'],
     }),
     strapi.documents('api::page.page').findMany({
+      status: 'published',
       filters: {
         store: { documentId: storeId },
-        is_active: true,
-        publishedAt: { $notNull: true },
+        ...ACTIVE_OR_UNSET(),
         slug: {
           $in: Object.values(MAGIC_SLUGS).flat()
         },
@@ -636,9 +650,10 @@ export async function getVisibilityFlags(
       fields: ['slug'],
     }),
     strapi.documents('api::event.event').count({
+      status: 'published',
       filters: {
         stores: { documentId: storeId },
-        publishedAt: { $notNull: true },
+        ...ACTIVE_OR_UNSET(),
         $or: [
           {
             endDate: { $gte: now.toISOString() }
@@ -810,6 +825,7 @@ export async function getVisibilityFlags(
     settings_overrides: Object.keys(navigationSettings).filter(k => k.startsWith('show_')),
 
     summary: {
+      algorithm_version: VISIBILITY_ALGORITHM_VERSION,
       source,
       enabled_sections: enabledSections,
       disabled_sections: disabledSections,
@@ -845,8 +861,38 @@ export async function getVisibilityFlags(
     },
   };
 
-  // Persist computed flags to store_metas (fire-and-forget)
-  void persistStoreMeta(storeId, flags);
+  // Persist computed flags to store_metas. Awaited so forced rebuilds/scripts see the result.
+  await persistStoreMeta(storeId, flags);
 
   return flags;
+}
+
+/**
+ * Recompute visibility flags for every store.
+ * Returns counts so scripts/admin can report progress.
+ */
+export async function recomputeAllStoreVisibility(): Promise<{ updated: number; failed: number }> {
+  const stores = await strapi.documents('api::store.store').findMany({
+    fields: ['documentId', 'title', 'slug'],
+    pageSize: 500,
+  });
+
+  let updated = 0;
+  let failed = 0;
+  for (const store of stores as any[]) {
+    if (!store?.documentId) continue;
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      await getVisibilityFlags(store.documentId, undefined, { force: true });
+      updated += 1;
+    } catch (error: any) {
+      failed += 1;
+      console.warn('[DASHBOARD] recompute all failed for store', {
+        storeId: store.documentId,
+        message: error?.message,
+      });
+    }
+  }
+
+  return { updated, failed };
 }
