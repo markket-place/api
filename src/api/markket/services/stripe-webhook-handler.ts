@@ -366,6 +366,7 @@ export async function handleCheckoutSessionCompleted(
       );
     } catch (e) {
       console.error(`error:update:order`, e);
+      throw e;
     }
   }
 

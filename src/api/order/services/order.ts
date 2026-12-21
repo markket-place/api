@@ -24,6 +24,15 @@ function simplifyWidgetMedia(media: unknown): Array<Record<string, unknown>> {
     }));
 }
 
+function normalizeExtensionKeySegment(value: unknown, fallback: string): string {
+  const normalized = String(value ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return normalized || fallback;
+}
+
 function translateProductWidgetsToExtensions(
   product: Record<string, any> | null | undefined
 ): TranslatedExtensionEntry[] {
@@ -32,15 +41,18 @@ function translateProductWidgetsToExtensions(
   }
 
   const widgets = Array.isArray(product.widgets) ? product.widgets : [];
-  const productRef = product.documentId ?? product.id ?? 'unknown';
+  const productRef = normalizeExtensionKeySegment(
+    product.documentId ?? product.id,
+    'unknown'
+  );
 
   return widgets
     .filter((w: Record<string, any>) => w && w.is_active !== false)
     .map((w: Record<string, any>, idx: number) => {
       const slug =
-        typeof w.slug === 'string' && w.slug.trim() ? w.slug.trim() : `widget_${idx}`;
+        typeof w.slug === 'string' && w.slug.trim() ? w.slug.trim() : `widget-${idx}`;
       return {
-        key: `widget:${productRef}:${slug}`,
+        key: `widget:${productRef}:${normalizeExtensionKeySegment(slug, `widget-${idx}`)}`,
         config: {
           source: 'product.widget',
           widgetId: w.id ?? null,
