@@ -522,6 +522,7 @@ export const OrderStoreNotificationEmailHTML = (order: {
   const customer_email = order?.buyer?.email || order?.shipping_address?.email;
   const receiptUrl = buildReceiptUrl({
     storeSlug: store?.slug,
+    storeDomain: (store as any)?.settings?.domain,
     orderUuid: order?.uuid,
     sessionId: order?.extra?.stripe_session_id || order?.stripe_payment_id || null,
   });

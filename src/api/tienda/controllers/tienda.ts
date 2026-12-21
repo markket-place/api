@@ -24,9 +24,10 @@ import {
 import { resolveContentType, RATE_LIMIT_CONFIG } from '../content-registry';
 import { getMediaFieldConfig, getMediaTargetConfig, getMediaTargetsForClient } from '../media-targets';
 import { warmStoreStatsCache } from '../../store/services/dashboard';
-import { generateStarterPagesWithVoice } from '../../../services/starter-content';
+import { generateStarterPagesWithVoice, normalizeCategoryList } from '../../../services/starter-content';
 import {
   seedStarterContent,
+  createCategoriesForStore,
   upsertDefaultStarterPagesForStore,
   upsertStarterArticleForStore,
   upsertStarterPagesForStore,
@@ -1426,6 +1427,24 @@ export default {
       const storeDescription = typeof rawStoreDescription === 'string'
         ? rawStoreDescription.trim().slice(0, 1200)
         : JSON.stringify(rawStoreDescription || {}).slice(0, 1200);
+
+      // Optional CSV/array of category names supplied at store creation.
+      const categoryNames = normalizeCategoryList(
+        requestData.categories ?? requestData.category_names ?? requestData.categoryNames
+      );
+      let categoryResult: Awaited<ReturnType<typeof createCategoriesForStore>> | null = null;
+      if (categoryNames.length > 0) {
+        try {
+          categoryResult = await createCategoriesForStore(strapi, {
+            storeDocumentId,
+            ownerId: user.id,
+            categories: categoryNames,
+          });
+        } catch (categoryError: any) {
+          console.warn('[TIENDA_STORE_CREATE] Category creation failed (non-fatal):', categoryError?.message);
+        }
+      }
+
       const hasOpenRouterApiKey = Boolean(String(process.env.OPEN_ROUTER_API_KEY || '').trim());
       let generatedStarter: Awaited<ReturnType<typeof generateStarterPagesWithVoice>> | null = null;
 
@@ -1434,6 +1453,7 @@ export default {
           storeName,
           storeSlug,
           storeDescription,
+          ...(categoryNames.length > 0 ? { categories: categoryNames } : {}),
         });
 
         if (generatedStarter?.warning) {
@@ -1528,6 +1548,13 @@ export default {
       return ctx.send({
         ok: true,
         store: sanitizeStore(updated || created),
+        ...(categoryResult ? {
+          categories: {
+            created: categoryResult.created,
+            skipped: categoryResult.skipped,
+            failed: categoryResult.failed,
+          },
+        } : {}),
       });
     } catch (error: any) {
       if (error?.message?.toLowerCase().includes('unique') || error?.details?.errors?.some?.((e: any) => e?.path?.includes('slug'))) {
@@ -1558,6 +1585,9 @@ export default {
     const regenerate = [true, 'true', '1', 'yes'].includes(requestData?.regenerate);
     const seed = String(requestData?.seed || '').trim().slice(0, 1000);
     const voice = String(requestData?.voice || '').trim().slice(0, 600);
+    const categoryNames = normalizeCategoryList(
+      requestData?.categories ?? requestData?.category_names ?? requestData?.categoryNames
+    );
 
     try {
       const defaultLocale = await resolveDefaultLocaleCode(strapi);
@@ -1611,6 +1641,7 @@ export default {
         storeDescription,
         seed,
         voice,
+        ...(categoryNames.length > 0 ? { categories: categoryNames } : {}),
       });
 
       const result = await upsertStarterPagesForStore(strapi, {

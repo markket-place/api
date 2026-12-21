@@ -16,16 +16,22 @@
 - [ ] extensions: publish markket strapi commerce extensions (strapi to markket create_links, webhooks, etc)
 - [ ] admin: api_keys for devs
 - [ ] api: redo webhook reactions to stripe, https://community.strapi.io/marketplace/strapi-5-plugin-for-stripe
+- [ ] config: clean up general config objects, urls, colors
+- [ ] api: forward email to store owner / notify them, so they could reply directly from their inbox
+- [ ] api: whatsapp bot new number
+- [ ] api: process inbound email markket.place
+- [ ] api: receive form data and send an email to store owner
+- [ ] api: order notifies store.user.email or store.notifications_email
+- [ ] api: extension design
+- [ ] cli: npm tools for astro
 
 ## 2026
 
-- [ ] api: whatsapp bot new number
+### v0.13.0
 
-- [ ] api: process inbout markket.place
-- [ ] api: receive form data and send an email to store owner
-- [ ] api: order notifies store.user.email or store.notifications_email
-- [ ] config: clean up general config objects, urls, colors
-- [ ] api: forward email to store owner / notify them, so they could reply directly from their inbox - iphone when ready
+- [x] api: fix product asscociation in attachments, or return links in oder:uuids
+- [x] api: tienda create store receives categories, csv string, creates categories
+- [x] api: tienda suggest content with open router category string in prompt `catgories: x,x,x`
 
 ### v.0.12.0
 

@@ -5,6 +5,158 @@ import { factories } from '@strapi/strapi';
 
 type ProductLookup = { documentId?: string } | null;
 
+export interface TranslatedExtensionEntry {
+  key: string;
+  config: Record<string, unknown>;
+}
+
+function simplifyWidgetMedia(media: unknown): Array<Record<string, unknown>> {
+  const list = Array.isArray(media) ? media : media ? [media] : [];
+  return list
+    .filter((m): m is Record<string, any> => Boolean(m && typeof m === 'object'))
+    .map((m) => ({
+      id: m.id ?? null,
+      documentId: m.documentId ?? null,
+      url: m.url ?? null,
+      mime: m.mime ?? null,
+      alternativeText: m.alternativeText ?? null,
+      name: m.name ?? null,
+    }));
+}
+
+function translateProductWidgetsToExtensions(
+  product: Record<string, any> | null | undefined
+): TranslatedExtensionEntry[] {
+  if (!product || typeof product !== 'object') {
+    return [];
+  }
+
+  const widgets = Array.isArray(product.widgets) ? product.widgets : [];
+  const productRef = product.documentId ?? product.id ?? 'unknown';
+
+  return widgets
+    .filter((w: Record<string, any>) => w && w.is_active !== false)
+    .map((w: Record<string, any>, idx: number) => {
+      const slug =
+        typeof w.slug === 'string' && w.slug.trim() ? w.slug.trim() : `widget_${idx}`;
+      return {
+        key: `widget:${productRef}:${slug}`,
+        config: {
+          source: 'product.widget',
+          widgetId: w.id ?? null,
+          widgetDocumentId: w.documentId ?? null,
+          productId: product.id ?? null,
+          productDocumentId: product.documentId ?? null,
+          slug,
+          slot: w.slot ?? null,
+          is_active: w.is_active ?? true,
+          items: w.items ?? null,
+          meta: w.meta ?? {},
+          media: simplifyWidgetMedia(w.media),
+        },
+      };
+    });
+}
+
+async function findProductWithWidgets(strapi: any, item: any): Promise<any | null> {
+  const productObj =
+    item?.product && typeof item.product === 'object' ? item.product : null;
+
+  const productIdOrDocId =
+    productObj?.documentId ??
+    productObj?.id ??
+    (typeof item?.product === 'string' || typeof item?.product === 'number'
+      ? item.product
+      : null);
+
+  if (productObj && Array.isArray(productObj.widgets)) {
+    return productObj;
+  }
+
+  const populate = { widgets: { populate: ['media'] } };
+
+  if (productIdOrDocId !== null && productIdOrDocId !== undefined) {
+    const matches = await strapi.documents('api::product.product').findMany({
+      filters:
+        typeof productIdOrDocId === 'string'
+          ? { documentId: { $eq: productIdOrDocId } }
+          : { id: { $eq: productIdOrDocId } },
+      populate,
+      limit: 1,
+    });
+    if (matches?.[0]) return matches[0];
+  }
+
+  const stripePriceId = String(
+    item?.stripe_price_id || item?.price_id || item?.price?.id || ''
+  ).trim();
+  if (stripePriceId) {
+    const byPrice = await strapi.documents('api::product.product').findMany({
+      filters: { prices: { stripe_id: { $eq: stripePriceId } } },
+      populate,
+      limit: 1,
+    });
+    if (byPrice?.[0]) return byPrice[0];
+  }
+
+  const stripeProductId = String(
+    item?.stripe_product_id ||
+      (typeof item?.price?.product === 'string' ? item.price.product : item?.price?.product?.id) ||
+      ''
+  ).trim();
+  if (stripeProductId) {
+    const bySku = await strapi.documents('api::product.product').findMany({
+      filters: { sku: { $eq: stripeProductId } },
+      populate,
+      limit: 1,
+    });
+    if (bySku?.[0]) return bySku[0];
+  }
+
+  return null;
+}
+
+/**
+ * Collects and deduplicates translated widget extensions across all products
+ * in an order's line items/details, preserving any existing `order.extensions`.
+ */
+export async function buildOrderWidgetExtensions(
+  strapi: any,
+  orderDetails: Array<Record<string, any>>,
+  existingExtensions: unknown = []
+): Promise<TranslatedExtensionEntry[]> {
+  const baseExtensions: TranslatedExtensionEntry[] = Array.isArray(existingExtensions)
+    ? existingExtensions.map((ext: any) => ({
+      key: ext.key,
+      config: ext.config ?? {},
+    }))
+    : [];
+
+  const seenProductKeys = new Set<string>();
+  const widgetExtensions: TranslatedExtensionEntry[] = [];
+
+  for (const item of orderDetails || []) {
+    const productObj = await findProductWithWidgets(strapi, item);
+    if (!productObj) continue;
+
+    const dedupeKey = String(productObj.documentId ?? productObj.id ?? '');
+    if (dedupeKey && seenProductKeys.has(dedupeKey)) continue;
+    if (dedupeKey) seenProductKeys.add(dedupeKey);
+
+    widgetExtensions.push(...translateProductWidgetsToExtensions(productObj));
+  }
+
+  const mergedByKey = new Map<string, TranslatedExtensionEntry>();
+  for (const entry of baseExtensions) {
+    if (entry?.key) mergedByKey.set(entry.key, entry);
+  }
+  for (const entry of widgetExtensions) {
+    if (entry?.key) mergedByKey.set(entry.key, entry);
+  }
+
+  return Array.from(mergedByKey.values());
+}
+
 /**
  * Find a product by any identifier the client may send on an order line:
  * product documentId / id, `stripe_price_id` (prices.stripe_id), `stripe_product_id` (product.sku).
@@ -117,4 +269,99 @@ export async function resolveDetailsProductRelations(
   );
 }
 
-export default factories.createCoreService('api::order.order');
+export interface OrderDownloadLink {
+  name: string;
+  url: string;
+  mime: string | null;
+  kind: 'file' | 'link';
+  widget: string | null;
+  product_document_id: string | null;
+}
+
+/**
+ * Buyer-facing download/link list derived from `order.extensions` (product widgets).
+ * Exposed on `GET /api/orders/:uuid` without leaking raw extension config.
+ */
+export function buildOrderDownloads(extensions: unknown): OrderDownloadLink[] {
+  const list = Array.isArray(extensions) ? extensions : [];
+  const downloads: OrderDownloadLink[] = [];
+  const seen = new Set<string>();
+
+  const add = (entry: OrderDownloadLink) => {
+    const key = `${entry.url}|${entry.name}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    downloads.push(entry);
+  };
+
+  for (const ext of list as any[]) {
+    if (!ext || ext?.config?.is_active === false) continue;
+    const cfg = ext.config || {};
+    if (cfg.source !== 'product.widget' && !String(ext.key || '').startsWith('widget:')) continue;
+    const widgetSlug = typeof cfg.slug === 'string' ? cfg.slug : null;
+    const productDocId = typeof cfg.productDocumentId === 'string' ? cfg.productDocumentId : null;
+
+    const media = Array.isArray(cfg.media) ? cfg.media : cfg.media ? [cfg.media] : [];
+    for (const file of media) {
+      if (!file || typeof file.url !== 'string' || !file.url.trim()) continue;
+      const fallbackName = file.url.split('?')[0].split('/').pop() || 'download';
+      add({
+        name: String(file.name || file.alternativeText || fallbackName),
+        url: file.url,
+        mime: typeof file.mime === 'string' ? file.mime : null,
+        kind: 'file',
+        widget: widgetSlug,
+        product_document_id: productDocId,
+      });
+    }
+
+    const rawItems = Array.isArray(cfg.items)
+      ? cfg.items
+      : cfg.items && typeof cfg.items === 'object'
+        ? Object.values(cfg.items)
+        : [];
+    for (const item of rawItems as any[]) {
+      if (!item || typeof item !== 'object') continue;
+      const url = item.url || item.href || item.link;
+      if (typeof url !== 'string' || !url.trim()) continue;
+      add({
+        name: String(item.label || item.title || item.name || 'Open link'),
+        url,
+        mime: null,
+        kind: 'link',
+        widget: widgetSlug,
+        product_document_id: productDocId,
+      });
+    }
+  }
+
+  return downloads;
+}
+
+export default factories.createCoreService('api::order.order', ({ strapi }: { strapi: any }) => ({
+  async backfillExtensions(documentId: string, dryRun = false) {
+    const order = await strapi.documents('api::order.order').findOne({
+      documentId,
+      populate: ['details', 'details.product', 'extensions'],
+    });
+    if (!order) return { skipped: true as const, reason: 'not_found' };
+
+    const details = Array.isArray(order.details) ? order.details : [];
+    if (details.length === 0) return { skipped: true as const, reason: 'no_details' };
+
+    const resolvedDetails = await resolveDetailsProductRelations(strapi, details, details);
+    const extensions = await buildOrderWidgetExtensions(strapi, resolvedDetails, order.extensions);
+    const before = JSON.stringify(order.extensions || []);
+    const after = JSON.stringify(extensions || []);
+    if (before === after) return { skipped: true as const, reason: 'unchanged' };
+
+    if (!dryRun) {
+      await strapi.documents('api::order.order').update({
+        documentId: order.documentId,
+        data: { extensions } as any,
+      });
+    }
+
+    return { skipped: false as const, extensions };
+  },
+}));

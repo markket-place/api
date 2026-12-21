@@ -19,11 +19,20 @@ Create orders is open for guest users to store a cart
 
 ## GET /api/orders/:uuid
 
-**request.body:**
+Returns the order plus a buyer-facing `downloads` array derived from product widgets:
 
 ```JSON
-{}
+{
+  "data": {
+    "uuid": "…",
+    "downloads": [
+      { "name": "ebook.pdf", "url": "https://…", "mime": "application/pdf", "kind": "file", "widget": "download_pdf", "product_document_id": "…" }
+    ]
+  }
+}
 ```
+
+Raw `extensions` stay server-side (stripped from responses). Downloads include widget `media` files and `items[].url` links.
 
 ## PUT /api/orders/:uuid
 
@@ -70,7 +79,7 @@ Store-side message to the buyer for an order. Requires a logged-in user with sto
 }
 ```
 
-Sends an email to the buyer with a link to `/{store_slug}/receipt?order_id={uuid}` and stores the message in the order inbox. `draft: true` saves without sending or emailing.
+Sends an email to the buyer with a link to the storefront receipt (`https://{store_slug}.markket.place/receipt?order_id={uuid}&session_id={sessionId}`, or `/{store_slug}/receipt` on localhost/custom domains) and stores the message in the order inbox. `draft: true` saves without sending or emailing.
 
 ## POST /api/orders/:uuid/inbox/reply
 

@@ -17,11 +17,11 @@ The `:ref` param accepts either a **documentId** or a **slug** on all store-scop
 | `GET` | `/api/tienda/stores` | — | List all stores the logged-in user owns |
 | `GET` | `/api/tienda/stores/:ref` | — | Get a single owned store (drafts visible) |
 | `GET` | `/api/tienda/:ref` | — | Short alias for `/stores/:ref` |
-| `POST` | `/api/tienda/stores` | `{ title, slug, … }` | Create store — auto-connects creator, auto-publishes |
+| `POST` | `/api/tienda/stores` | `{ title, slug, categories?, … }` | Create store — auto-connects creator, auto-publishes. `categories` accepts a CSV string (or string[]) and creates store categories (`{ categories: { created, skipped, failed } }` in the response) |
 | `PUT` | `/api/tienda/stores/:ref` | `{ title?, slug?, … }` | Update store fields |
 | `GET` | `/api/tienda/stores/:ref/settings` | — | Get store settings |
 | `PUT` | `/api/tienda/stores/:ref/settings` | `{ … }` | Update store settings |
-| `POST` | `/api/tienda/stores/:ref/starter-content/generate` | `{ seed?, voice?, regenerate? }` | Generate store-specific starter pages (`home`, `newsletter`, `about`, `story`) with SEO via one OpenRouter call (or fallback templates), plus short owner congrats email copy in `generation.ownerEmail` |
+| `POST` | `/api/tienda/stores/:ref/starter-content/generate` | `{ seed?, voice?, categories?, regenerate? }` | Generate store-specific starter pages (`home`, `newsletter`, `about`, `story`) with SEO via one OpenRouter call (or fallback templates), plus short owner congrats email copy in `generation.ownerEmail`. `categories` (CSV or array) is passed as `Categories: x,x,x` in the OpenRouter prompt |
 
 When `OPEN_ROUTER_API_KEY` is not configured, this endpoint uses the default static starter seed templates (deterministic copy) and returns `generation.warning` to indicate the fallback path.
 | `GET` | `/api/tienda/tendero/:ref` | — | Lightweight ownership check — returns `{ ok, store: { documentId, slug } }` |

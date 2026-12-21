@@ -133,7 +133,7 @@ function generateKeywordsFromText(
   return accepted.join(', ');
 }
 
-function slugifyValue(value: string): string {
+export function slugifyValue(value: string): string {
   return String(value || '')
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
