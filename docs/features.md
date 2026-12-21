@@ -24,8 +24,18 @@
 - [ ] api: order notifies store.user.email or store.notifications_email
 - [ ] api: extension design
 - [ ] cli: npm tools for astro
+- [ ] api: order.order_id for additional charges
 
 ## 2026
+
+- [ ] api: review scehma
+- [ ] api: save review in /receipt
+- [ ] api: display approved reviews in products
+- [ ] api: tienda approve reviews
+
+### v0.13.3
+
+- [x] api: fix order.downloads after is paid
 
 ### v0.13.0
 

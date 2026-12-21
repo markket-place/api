@@ -76,15 +76,23 @@ async function findProductWithWidgets(strapi: any, item: any): Promise<any | nul
   const populate = { widgets: { populate: ['media'] } };
 
   if (productIdOrDocId !== null && productIdOrDocId !== undefined) {
-    const matches = await strapi.documents('api::product.product').findMany({
-      filters:
-        typeof productIdOrDocId === 'string'
-          ? { documentId: { $eq: productIdOrDocId } }
-          : { id: { $eq: productIdOrDocId } },
-      populate,
-      limit: 1,
-    });
-    if (matches?.[0]) return matches[0];
+    const references = typeof productIdOrDocId === 'string'
+      ? [
+        { documentId: { $eq: productIdOrDocId } },
+        ...(Number.isSafeInteger(Number(productIdOrDocId)) && Number(productIdOrDocId) > 0
+          ? [{ id: { $eq: Number(productIdOrDocId) } }]
+          : []),
+      ]
+      : [{ id: { $eq: productIdOrDocId } }];
+
+    for (const reference of references) {
+      const matches = await strapi.documents('api::product.product').findMany({
+        filters: reference,
+        populate,
+        limit: 1,
+      });
+      if (matches?.[0]) return matches[0];
+    }
   }
 
   const stripePriceId = String(

@@ -3,7 +3,11 @@
  */
 import crypto from 'node:crypto';
 import { factories } from '@strapi/strapi';
-import { resolveDetailsProductRelations, buildOrderDownloads } from '../services/order';
+import {
+  buildOrderDownloads,
+  buildOrderWidgetExtensions,
+  resolveDetailsProductRelations,
+} from '../services/order';
 import {
   getOrderInboxService,
   getOrderShipmentService,
@@ -27,6 +31,7 @@ const ALLOWED_ORDER_STATUSES = new Set([
 
 const ALLOWED_BILLING_TYPES = new Set(['one_time', 'recurring']);
 const ALLOWED_BILLING_INTERVALS = new Set(['day', 'week', 'month', 'year']);
+const DOWNLOADABLE_ORDER_STATUSES = new Set(['paid', 'complete', 'shipped']);
 
 const SERVER_OWNED_EXTRA_KEYS = [
   'inventory_decremented',
@@ -300,16 +305,20 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
     const requestedPopulate = (sanitizedQuery as any).populate;
     let populate: any;
     if (Array.isArray(requestedPopulate)) {
-      populate = Array.from(new Set([...requestedPopulate, 'extensions']));
+      populate = Array.from(new Set([...requestedPopulate, 'extensions', 'details']));
     } else if (typeof requestedPopulate === 'string' && requestedPopulate.trim() && requestedPopulate !== '*' && requestedPopulate.toLowerCase() !== 'true') {
-      populate = Array.from(new Set([...requestedPopulate.split(',').map((p) => p.trim()).filter(Boolean), 'extensions']));
+      populate = Array.from(new Set([
+        ...requestedPopulate.split(',').map((p) => p.trim()).filter(Boolean),
+        'extensions',
+        'details',
+      ]));
     } else if (requestedPopulate && typeof requestedPopulate === 'object') {
-      populate = { ...requestedPopulate, extensions: true };
+      populate = { ...requestedPopulate, extensions: true, details: true };
     } else if (requestedPopulate === '*' || requestedPopulate === true || String(requestedPopulate).toLowerCase() === 'true') {
-      // Wildcard populate already includes extensions; buildOrderDownloads falls back to [] if absent.
+      // Wildcard populate already includes extensions and order details.
       populate = requestedPopulate;
     } else {
-      populate = ['extensions'];
+      populate = ['extensions', 'details'];
     }
 
     const matches = await strapi.documents('api::order.order').findMany({
@@ -330,11 +339,19 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
       string,
       unknown
     >;
-
     const output = stripExtensions(sanitizedOutput) as Record<string, unknown>;
+    const extensions = await buildOrderWidgetExtensions(
+      strapi,
+      Array.isArray(order.details) ? order.details : [],
+      order.extensions
+    );
+    const downloads = DOWNLOADABLE_ORDER_STATUSES.has(String(order.order_status))
+      ? buildOrderDownloads(extensions)
+      : [];
+
     return this.transformResponse({
       ...output,
-      downloads: buildOrderDownloads((order as any).extensions),
+      downloads,
     });
   },
 

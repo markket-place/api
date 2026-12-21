@@ -24,15 +24,22 @@ Returns the order plus a buyer-facing `downloads` array derived from product wid
 ```JSON
 {
   "data": {
-    "uuid": "…",
+    "uuid": "order-uuid",
     "downloads": [
-      { "name": "ebook.pdf", "url": "https://…", "mime": "application/pdf", "kind": "file", "widget": "download_pdf", "product_document_id": "…" }
+      {
+        "name": "ebook.pdf",
+        "url": "https://example.com/ebook.pdf",
+        "mime": "application/pdf",
+        "kind": "file",
+        "widget": "download_pdf",
+        "product_document_id": "product-document-id"
+      }
     ]
   }
 }
 ```
 
-Raw `extensions` stay server-side (stripped from responses). Downloads include widget `media` files and `items[].url` links.
+Raw `extensions` stay server-side (stripped from responses). Downloads include product-widget media files and links from `items[].url` (or `href` / `link`). The list is empty until the order is paid, complete, or shipped.
 
 ## PUT /api/orders/:uuid
 
