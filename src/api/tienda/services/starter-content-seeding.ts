@@ -1,3 +1,5 @@
+import { slugifyValue } from '../helpers';
+
 type StarterPageTemplate = {
   title: string;
   slug: string;
@@ -366,6 +368,54 @@ export async function upsertStarterArticleForStore(strapiInstance: any, params: 
   await strapiInstance.documents('api::article.article').publish({ documentId: starterArticle.documentId });
 
   return { status: 'created', slug: template.slug, documentId: starterArticle.documentId };
+}
+
+export async function createCategoriesForStore(
+  strapiInstance: any,
+  params: { storeDocumentId: string; ownerId: number | string; categories: string[] }
+): Promise<{ created: string[]; skipped: string[]; failed: Array<{ name: string; error: string }> }> {
+  const { storeDocumentId, ownerId, categories } = params;
+  const created: string[] = [];
+  const skipped: string[] = [];
+  const failed: Array<{ name: string; error: string }> = [];
+
+  for (const name of categories) {
+    const slug = slugifyValue(name);
+    if (!slug) {
+      skipped.push(name);
+      continue;
+    }
+
+    try {
+      const existing = await strapiInstance.documents('api::category.category').findMany({
+        filters: {
+          slug: { $eq: slug },
+          store: { documentId: { $eq: storeDocumentId } },
+        },
+        fields: ['documentId'],
+        limit: 1,
+      });
+      if (existing?.length) {
+        skipped.push(name);
+        continue;
+      }
+
+      await strapiInstance.documents('api::category.category').create({
+        data: {
+          name,
+          slug,
+          is_active: true,
+          store: storeDocumentId,
+          owner: ownerId,
+        } as any,
+      });
+      created.push(name);
+    } catch (error: any) {
+      failed.push({ name, error: error?.message || 'create failed' });
+    }
+  }
+
+  return { created, skipped, failed };
 }
 
 export async function seedStarterContent(strapiInstance: any, context: StarterSeedContext & { ownerId: number | string }) {

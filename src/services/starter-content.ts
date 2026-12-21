@@ -32,7 +32,26 @@ type GenerateStarterPagesInput = {
   storeDescription?: string;
   seed?: string;
   voice?: string;
+  categories?: string[];
 };
+
+export function normalizeCategoryList(raw: unknown): string[] {
+  const items = Array.isArray(raw) ? raw : String(raw ?? '').split(',');
+  const seen = new Set<string>();
+  const out: string[] = [];
+
+  for (const item of items) {
+    const name = String(item ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
+    if (!name) continue;
+    const key = name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(name);
+    if (out.length >= 20) break;
+  }
+
+  return out;
+}
 
 type GenerateStarterPagesResult = {
   pages: StarterPageTemplate[];
@@ -239,12 +258,15 @@ function buildPrompt(input: GenerateStarterPagesInput): string {
   const seedLine = input.seed?.trim() ? `Seed guidance: ${input.seed.trim()}` : 'Seed guidance: none';
   const voiceLine = input.voice?.trim() ? input.voice.trim() : 'Markket voice: modern, thoughtful, independent, useful, concise, effective.';
   const domainLine = summarizeDomainSignals(input);
+  const categories = normalizeCategoryList(input.categories);
+  const categoriesLine = categories.length > 0 ? `Categories: ${categories.join(',')}` : null;
 
   return [
     'You are writing concise launch content for a new project in the markkët CMS',
     `Store name: ${input.storeName}`,
     `Store slug: ${input.storeSlug}`,
     domainLine,
+    ...(categoriesLine ? [categoriesLine] : []),
     `Voice: ${voiceLine}`,
     seedLine,
     'Return valid JSON only as one object with this exact shape:',
@@ -283,6 +305,7 @@ export async function generateStarterPagesWithVoice(input: GenerateStarterPagesI
             storeDescription: input.storeDescription,
             seed: input.seed,
             voice: input.voice,
+            categories: input.categories,
           }),
         },
       ],

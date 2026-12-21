@@ -3,7 +3,7 @@
  */
 import crypto from 'node:crypto';
 import { factories } from '@strapi/strapi';
-import { resolveDetailsProductRelations } from '../services/order';
+import { resolveDetailsProductRelations, buildOrderDownloads } from '../services/order';
 import {
   getOrderInboxService,
   getOrderShipmentService,
@@ -297,11 +297,27 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
     await this.validateQuery(ctx);
     const sanitizedQuery = await this.sanitizeQuery(ctx);
 
+    const requestedPopulate = (sanitizedQuery as any).populate;
+    let populate: any;
+    if (Array.isArray(requestedPopulate)) {
+      populate = Array.from(new Set([...requestedPopulate, 'extensions']));
+    } else if (typeof requestedPopulate === 'string' && requestedPopulate.trim() && requestedPopulate !== '*' && requestedPopulate.toLowerCase() !== 'true') {
+      populate = Array.from(new Set([...requestedPopulate.split(',').map((p) => p.trim()).filter(Boolean), 'extensions']));
+    } else if (requestedPopulate && typeof requestedPopulate === 'object') {
+      populate = { ...requestedPopulate, extensions: true };
+    } else if (requestedPopulate === '*' || requestedPopulate === true || String(requestedPopulate).toLowerCase() === 'true') {
+      // Wildcard populate already includes extensions; buildOrderDownloads falls back to [] if absent.
+      populate = requestedPopulate;
+    } else {
+      populate = ['extensions'];
+    }
+
     const matches = await strapi.documents('api::order.order').findMany({
       ...sanitizedQuery,
       filters: {
         uuid: { $eq: uuid },
       },
+      ...(populate !== undefined ? { populate } : {}),
       limit: 1,
     });
 
@@ -315,7 +331,11 @@ export default factories.createCoreController('api::order.order', ({ strapi }) =
       unknown
     >;
 
-    return this.transformResponse(stripExtensions(sanitizedOutput));
+    const output = stripExtensions(sanitizedOutput) as Record<string, unknown>;
+    return this.transformResponse({
+      ...output,
+      downloads: buildOrderDownloads((order as any).extensions),
+    });
   },
 
 
