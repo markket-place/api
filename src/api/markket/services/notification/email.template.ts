@@ -526,7 +526,7 @@ export const OrderStoreNotificationEmailHTML = (order: {
     orderUuid: order?.uuid,
     sessionId: order?.extra?.stripe_session_id || order?.stripe_payment_id || null,
   });
-  const dashboardUrl = `https://markket.place/tienda/${store.slug}/crm?order_id=${order?.uuid}#crm-orders`;
+  const crmOrderUrl = `https://markket.place/tienda/${encodeURIComponent(store.slug)}/crm/orders/${encodeURIComponent(order.uuid)}`;
 
   const content = `
     <p style="margin:0 0 14px 0;">A new order just landed in <strong>${escapeHtml(store?.title || 'markket')}</strong>.</p>
@@ -550,7 +550,7 @@ export const OrderStoreNotificationEmailHTML = (order: {
       ` : ''}
     `, theme)}
     ${renderButton('View receipt', receiptUrl, theme)}
-    ${renderButton('Open dashboard', dashboardUrl, theme, 'secondary')}
+    ${renderButton('View order in CRM', crmOrderUrl, theme, 'secondary')}
     <p style="margin:14px 0 0 0;font-size:13px;line-height:1.7;color:${theme.mutedTextColor};">Order ID: ${escapeHtml(order?.uuid || 'N/A')}</p>
   `;
 

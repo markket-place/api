@@ -41,6 +41,8 @@ Returns the order plus a buyer-facing `downloads` array derived from product wid
 
 Raw `extensions` stay server-side (stripped from responses). Downloads include product-widget media files and links from `items[].url` (or `href` / `link`). The list is empty until the order is paid, complete, or shipped.
 
+The seller purchase notification email links directly to the order in the store CRM at `/tienda/{storeSlug}/crm/orders/{orderUuid}`, where the seller can open its inbox thread.
+
 ## PUT /api/orders/:uuid
 
 **request.body:**
