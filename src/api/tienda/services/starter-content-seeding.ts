@@ -390,7 +390,7 @@ export async function createCategoriesForStore(
       const existing = await strapiInstance.documents('api::category.category').findMany({
         filters: {
           slug: { $eq: slug },
-          store: { documentId: { $eq: storeDocumentId } },
+          stores: { documentId: { $eq: storeDocumentId } },
         },
         fields: ['documentId'],
         limit: 1,
@@ -405,7 +405,7 @@ export async function createCategoriesForStore(
           name,
           slug,
           is_active: true,
-          store: storeDocumentId,
+          stores: { connect: [{ documentId: storeDocumentId }] },
           owner: ownerId,
         } as any,
       });

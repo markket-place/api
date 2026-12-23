@@ -186,6 +186,12 @@
       "target": "api::product.product",
       "mappedBy": "stores"
     },
+    "categories": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::category.category",
+      "mappedBy": "stores"
+    },
     "events": {
       "type": "relation",
       "relation": "manyToMany",

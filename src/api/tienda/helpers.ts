@@ -572,6 +572,127 @@ export function buildStoreFilter(storeDocumentId: string, config: ContentTypeCon
   return {};
 }
 
+type CategoryReference = { id: string | number } | { documentId: string };
+
+function getCategoryReferences(value: any): CategoryReference[] | null {
+  const toReference = (reference: any, relationWrapper = false): CategoryReference | null => {
+    if (typeof reference === 'string' || typeof reference === 'number') {
+      return { id: reference };
+    }
+
+    if (!reference || typeof reference !== 'object') {
+      return null;
+    }
+
+    const hasDocumentId = reference.documentId !== undefined && reference.documentId !== null;
+    const hasId = reference.id !== undefined && reference.id !== null;
+    if (relationWrapper && hasDocumentId && hasId) {
+      return null;
+    }
+
+    if (hasId) {
+      return { id: reference.id };
+    }
+
+    if (hasDocumentId) {
+      return { documentId: String(reference.documentId) };
+    }
+
+    return null;
+  };
+
+  if (value === null) {
+    return [];
+  }
+
+  const directReference = toReference(value);
+  if (directReference) {
+    return [directReference];
+  }
+
+  if (Array.isArray(value)) {
+    const references = value.map(reference => toReference(reference));
+    if (references.some(reference => !reference)) {
+      return null;
+    }
+    return references.filter((reference): reference is CategoryReference => reference !== null);
+  }
+
+  if (!value || typeof value !== 'object') {
+    return null;
+  }
+
+  const relationValues = [value.connect, value.set].filter(item => item !== undefined);
+  if (relationValues.length > 0) {
+    const references: CategoryReference[] = [];
+
+    for (const relationValue of relationValues) {
+      if (relationValue === null) {
+        continue;
+      }
+
+      const entries = Array.isArray(relationValue) ? relationValue : [relationValue];
+      for (const entry of entries) {
+        const reference = toReference(entry, true);
+        if (!reference) {
+          return null;
+        }
+        references.push(reference);
+      }
+    }
+
+    return references;
+  }
+
+  if (Object.prototype.hasOwnProperty.call(value, 'disconnect')) {
+    return [];
+  }
+
+  return null;
+}
+
+export async function validateCategoryBelongsToStores(
+  strapiInstance: any,
+  categoryRelation: any,
+  storeDocumentIds: string[],
+): Promise<'valid' | 'invalid' | 'not-owned'> {
+  if (!storeDocumentIds.length) {
+    return 'invalid';
+  }
+
+  const references = getCategoryReferences(categoryRelation);
+  if (!references || references.length > 1) {
+    return 'invalid';
+  }
+
+  const [reference] = references;
+  if (!reference) {
+    return 'valid';
+  }
+
+  const referenceFilter = 'documentId' in reference
+    ? { documentId: { $eq: reference.documentId } }
+    : { id: { $eq: reference.id } };
+  const categories = await strapiInstance.documents('api::category.category').findMany({
+    filters: referenceFilter,
+    fields: ['documentId'],
+    populate: { stores: { fields: ['documentId'] } },
+    limit: 1,
+  });
+
+  const category = categories?.[0];
+  if (!category) {
+    return 'not-owned';
+  }
+
+  const categoryStoreIds = new Set(
+    (category.stores || []).map((store: any) => store.documentId).filter(Boolean),
+  );
+  return storeDocumentIds.every(storeDocumentId => categoryStoreIds.has(storeDocumentId))
+    ? 'valid'
+    : 'not-owned';
+}
+
 /**
  * Sanitize response: remove internal fields
  */
@@ -579,5 +700,12 @@ export function sanitizeContentItem(item: any, config: ContentTypeConfig): any {
   if (!item) return null;
 
   const { extensions, creator, ...rest } = item; // Remove extensions (internal) and creator ID
+  if (config.uid === 'api::category.category' && Array.isArray(rest.stores)) {
+    rest.stores = rest.stores.map((store: any) => ({
+      documentId: store.documentId,
+      slug: store.slug,
+      title: store.title,
+    }));
+  }
   return rest;
 }

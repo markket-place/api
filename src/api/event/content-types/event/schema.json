@@ -31,6 +31,12 @@
       "target": "api::store.store",
       "inversedBy": "events"
     },
+    "category": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::category.category",
+      "inversedBy": "events"
+    },
     "usd_price": {
       "default": 0,
       "type": "decimal"

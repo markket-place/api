@@ -28,10 +28,23 @@
 
 ## 2026
 
-- [ ] api: review scehma
+- [ ] api: review schema for product, event reviews
 - [ ] api: save review in /receipt
 - [ ] api: display approved reviews in products
 - [ ] api: tienda approve reviews
+- [ ] api: shipping presets (stamps, USPS 1, USPS 2, etc)
+- [ ] api: calculate shipping differently per preset
+- [ ] api: main shipping presets -> store. -> product. -> price.
+- [ ] api: email notification differs by shipping option
+- [ ] api: generate a label, link, returns json, image or pdf
+- [ ] bug: investigate lily's order had no address
+
+### v0.14.0
+
+- [x] api: /related endpoints
+- [x] api: review categories, category -> products
+- [x] api: tienda create store receives categories, csv string, creates categories
+- [x] api: tienda include categories in prompt to open router `catgories: x,x,x`
 
 ### v0.13.3
 
@@ -40,8 +53,6 @@
 ### v0.13.0
 
 - [x] api: fix product asscociation in attachments, or return links in oder:uuids
-- [x] api: tienda create store receives categories, csv string, creates categories
-- [x] api: tienda suggest content with open router category string in prompt `catgories: x,x,x`
 
 ### v.0.12.0
 
