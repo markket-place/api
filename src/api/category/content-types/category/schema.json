@@ -24,10 +24,17 @@
       "target": "api::product.product",
       "mappedBy": "category"
     },
-    "store": {
+    "events": {
       "type": "relation",
-      "relation": "manyToOne",
-      "target": "api::store.store"
+      "relation": "oneToMany",
+      "target": "api::event.event",
+      "mappedBy": "category"
+    },
+    "stores": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::store.store",
+      "inversedBy": "categories"
     },
     "owner": {
       "type": "relation",

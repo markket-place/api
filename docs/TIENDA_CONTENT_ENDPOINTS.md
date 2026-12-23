@@ -25,9 +25,9 @@ Get token via `/api/auth/local/register` or `/api/auth/local`
 | page | `api::page.page` | `Title` | manyToOne | ✅ Yes |
 | album | `api::album.album` | `title` | manyToOne | ✅ Yes |
 | track | `api::album.track` | `title` | manyToOne | ✅ Yes |
-| category | `api::category.category` | `Name` | manyToOne | ✅ Yes |
-| product | `api::product.product` | `Name` | manyToMany | ✅ Yes |
-| event | `api::event.event` | `Name` | manyToMany | ✅ Yes |
+| category | `api::category.category` | `name` | manyToMany | ❌ No |
+| product | `api::product.product` | `name` | manyToMany | ✅ Yes |
+| event | `api::event.event` | `name` | manyToMany | ✅ Yes |
 | shortner | `api::shortner.shortner` | `title` | manyToOne | ❌ No |
 
 ## Rate Limits
@@ -96,6 +96,8 @@ curl -H "Authorization: Bearer $JWT" \
 }
 ```
 
+Article, product, and event content responses include the `category` relation. Create/update requests may assign one category using `{ "documentId": "..." }`; that category must be associated with every store linked to the content item. Category responses include related `articles`, `products`, `events`, and `stores`. Category updates can connect or disconnect stores by document ID; the user must have access to every affected store.
+
 **Error Responses:**
 - `401 Unauthorized` - Missing or invalid JWT
 - `403 Forbidden` - Store not found or user has no access
@@ -136,9 +138,9 @@ Create a new content item in the store.
 | page | title, slug, content, is_active, menuOrder, seo, albums, description, keywords |
 | album | title, slug, description, content, seo, cover, tracks, keywords |
 | track | title, slug, description, content, seo, media, urls, keywords |
-| category | name, slug, description, seo, is_active, keywords |
-| product | name, description, attributes, usd_price, quantity, is_active, Thumbnail, Slides, SEO, Tag, prices, keywords, description |
-| event | name, description, usd_price, startDate, endDate, maxCapacity, is_active, thumbnail, slides, seo, Tag, prices, keywords, description |
+| category | name, slug, description, seo, is_active, stores |
+| product | name, description, attributes, category, usd_price, quantity, is_active, Thumbnail, Slides, SEO, Tag, prices, keywords |
+| event | name, description, category, usd_price, startDate, endDate, maxCapacity, is_active, thumbnail, slides, seo, Tag, prices, keywords, description |
 | shortner | title, url, description, image, keywords |
 
 **Auto-Populated Fields:**
@@ -163,6 +165,31 @@ curl -X POST -H "Authorization: Bearer $JWT" \
     }
   }' \
   http://localhost:1337/api/tienda/stores/my-store/content/article
+```
+
+**Category client examples:**
+```bash
+# List only categories associated with this store
+curl -H "Authorization: Bearer $JWT" \
+  http://localhost:1337/api/tienda/stores/my-store/content/category
+
+# Create a category (the API associates it with my-store)
+curl -X POST -H "Authorization: Bearer $JWT" \
+  -H "Content-Type: application/json" \
+  -d '{"data":{"name":"Ceramics","slug":"ceramics"}}' \
+  http://localhost:1337/api/tienda/stores/my-store/content/category
+
+# Assign the category to a product, article, or event
+curl -X POST -H "Authorization: Bearer $JWT" \
+  -H "Content-Type: application/json" \
+  -d '{"data":{"name":"Handmade mug","category":{"documentId":"CATEGORY_DOCUMENT_ID"}}}' \
+  http://localhost:1337/api/tienda/stores/my-store/content/product
+
+# Share an existing category with another store the user can access
+curl -X PUT -H "Authorization: Bearer $JWT" \
+  -H "Content-Type: application/json" \
+  -d '{"data":{"stores":{"connect":[{"documentId":"OTHER_STORE_DOCUMENT_ID"}]}}}' \
+  http://localhost:1337/api/tienda/stores/my-store/content/category/CATEGORY_DOCUMENT_ID
 ```
 
 **Response (200):**

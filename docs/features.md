@@ -37,13 +37,14 @@
 - [ ] api: main shipping presets -> store. -> product. -> price.
 - [ ] api: email notification differs by shipping option
 - [ ] api: generate a label, link, returns json, image or pdf
+- [ ] bug: investigate lily's order had no address
 
 ### v0.14.0
 
-- [ ] api: review categories, category -> products
-- [ ] bug: lily's order had no address
-- [ ] api: tienda create store receives categories, csv string, creates categories
-- [ ] api: tienda include categories in prompt to open router `catgories: x,x,x`
+- [x] api: /related endpoints
+- [x] api: review categories, category -> products
+- [x] api: tienda create store receives categories, csv string, creates categories
+- [x] api: tienda include categories in prompt to open router `catgories: x,x,x`
 
 ### v0.13.3
 

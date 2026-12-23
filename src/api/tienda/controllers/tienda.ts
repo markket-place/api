@@ -20,6 +20,7 @@ import {
   checkRateLimit,
   buildStoreFilter,
   sanitizeContentItem,
+  validateCategoryBelongsToStores,
 } from '../helpers';
 import { resolveContentType, RATE_LIMIT_CONFIG } from '../content-registry';
 import { getMediaFieldConfig, getMediaTargetConfig, getMediaTargetsForClient } from '../media-targets';
@@ -470,6 +471,70 @@ function normalizeFileInfo(input: any, totalFiles: number): any[] {
   }
 
   return [];
+}
+
+function getStoreDocumentIds(value: any): string[] | null {
+  const values = Array.isArray(value) ? value : [value];
+  const documentIds = values.map(item => (
+    item && typeof item === 'object' && typeof item.documentId === 'string'
+      ? item.documentId.trim()
+      : ''
+  ));
+
+  return documentIds.every(Boolean) ? documentIds : null;
+}
+
+async function validateCategoryStoresUpdate(
+  strapiInstance: any,
+  userId: number | string,
+  storeDocumentId: string,
+  existingStores: any[],
+  relationInput: any,
+): Promise<'valid' | 'invalid' | 'not-owned'> {
+  const currentStoreIds = new Set(
+    (existingStores || []).map(store => store?.documentId).filter(Boolean),
+  );
+  let finalStoreIds: Set<string>;
+
+  if (Array.isArray(relationInput)) {
+    const connected = getStoreDocumentIds(relationInput);
+    if (!connected) return 'invalid';
+    finalStoreIds = new Set([...currentStoreIds, ...connected]);
+  } else if (relationInput && typeof relationInput === 'object') {
+    const hasSet = Object.prototype.hasOwnProperty.call(relationInput, 'set');
+    const hasConnect = Object.prototype.hasOwnProperty.call(relationInput, 'connect');
+    const hasDisconnect = Object.prototype.hasOwnProperty.call(relationInput, 'disconnect');
+    if (!hasSet && !hasConnect && !hasDisconnect && relationInput.documentId) {
+      const connected = getStoreDocumentIds(relationInput);
+      if (!connected) return 'invalid';
+      finalStoreIds = new Set([...currentStoreIds, ...connected]);
+    } else if (hasSet) {
+      if (hasConnect || hasDisconnect) return 'invalid';
+      const set = getStoreDocumentIds(relationInput.set);
+      if (!set) return 'invalid';
+      finalStoreIds = new Set(set);
+    } else {
+      const connected = hasConnect ? getStoreDocumentIds(relationInput.connect) : [];
+      const disconnected = hasDisconnect ? getStoreDocumentIds(relationInput.disconnect) : [];
+      if (!connected || !disconnected) return 'invalid';
+      finalStoreIds = new Set([...currentStoreIds, ...connected]);
+      for (const id of disconnected) finalStoreIds.delete(id);
+    }
+  } else {
+    return 'invalid';
+  }
+
+  const changed = finalStoreIds.size !== currentStoreIds.size
+    || Array.from(finalStoreIds).some(id => !currentStoreIds.has(id));
+  if (!changed) return 'valid';
+
+  const affectedStoreIds = new Set([...currentStoreIds, ...finalStoreIds, storeDocumentId]);
+  for (const id of affectedStoreIds) {
+    const access = await checkStoreAccess(strapiInstance, userId, id);
+    if (!access.hasAccess) return 'not-owned';
+  }
+
+  return 'valid';
 }
 
 function normalizeInputForContentType(input: Record<string, any>, config: any): Record<string, any> {
@@ -2112,6 +2177,20 @@ export default {
         return ctx.tooManyRequests('Rate limit exceeded');
       }
 
+      if (['article', 'event', 'product'].includes(contentType) && Object.prototype.hasOwnProperty.call(inputData, 'category')) {
+        const categoryValidation = await validateCategoryBelongsToStores(
+          strapi,
+          inputData.category,
+          [access.store.documentId],
+        );
+        if (categoryValidation === 'invalid') {
+          return ctx.badRequest('A content item can be assigned at most one valid category.');
+        }
+        if (categoryValidation === 'not-owned') {
+          return ctx.forbidden(ERRORS.STORE_NOT_FOUND);
+        }
+      }
+
       // Pick allowed fields only
       const createData = pickAllowedFields(inputData, config);
 
@@ -2288,6 +2367,39 @@ export default {
 
       if (!verifyItemBelongsToStore(item, access.store.documentId, config)) {
         return ctx.forbidden(ERRORS.STORE_NOT_FOUND);
+      }
+
+      if (contentType === 'category' && Object.prototype.hasOwnProperty.call(inputData, 'stores')) {
+        const storesValidation = await validateCategoryStoresUpdate(
+          strapi,
+          user.id,
+          access.store.documentId,
+          item.stores || [],
+          inputData.stores,
+        );
+        if (storesValidation === 'invalid') {
+          return ctx.badRequest('Stores must be provided as documentId references.');
+        }
+        if (storesValidation === 'not-owned') {
+          return ctx.forbidden(ERRORS.STORE_NOT_FOUND);
+        }
+      }
+
+      if (['article', 'event', 'product'].includes(contentType) && Object.prototype.hasOwnProperty.call(inputData, 'category')) {
+        const contentStoreDocumentIds = config.storeRelationType === 'manyToMany'
+          ? (item.stores || []).map((store: any) => store.documentId).filter(Boolean)
+          : [access.store.documentId];
+        const categoryValidation = await validateCategoryBelongsToStores(
+          strapi,
+          inputData.category,
+          contentStoreDocumentIds,
+        );
+        if (categoryValidation === 'invalid') {
+          return ctx.badRequest('A content item can be assigned at most one valid category.');
+        }
+        if (categoryValidation === 'not-owned') {
+          return ctx.forbidden(ERRORS.STORE_NOT_FOUND);
+        }
       }
 
       // Detect whether this document already has a published version so we can

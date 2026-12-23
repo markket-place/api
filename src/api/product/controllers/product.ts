@@ -5,6 +5,7 @@
 import { factories } from '@strapi/strapi'
 import { syncProductWithStripe } from '../../../services/stripe-sync';
 import { requireUser } from '../../../services/api-auth';
+import { getRelatedContent } from '../../../services/related-content';
 
 const coreController = factories.createCoreController('api::product.product', ({ strapi }) => ({
   /**
@@ -29,6 +30,10 @@ const coreController = factories.createCoreController('api::product.product', ({
       return { data: rest, meta };
     }
     return { data, meta };
+  },
+
+  async related(ctx) {
+    return getRelatedContent(strapi, ctx, 'product');
   },
 
   async stripeSync(ctx) {
