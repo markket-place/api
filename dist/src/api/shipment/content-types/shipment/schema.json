@@ -1,0 +1,62 @@
+{
+    "kind": "collectionType",
+    "collectionName": "shipments",
+    "info": {
+        "singularName": "shipment",
+        "pluralName": "shipments",
+        "displayName": "Shipment",
+        "description": ""
+    },
+    "options": {
+        "draftAndPublish": false
+    },
+    "pluginOptions": {},
+    "attributes": {
+        "uuid": {
+            "type": "uid",
+            "required": true
+        },
+        "order": {
+            "type": "relation",
+            "relation": "manyToOne",
+            "target": "api::order.order",
+            "inversedBy": "shipments"
+        },
+        "trackingCode": {
+            "type": "string"
+        },
+        "shipment_status": {
+            "type": "string"
+        },
+        "carrier": {
+            "type": "string"
+        },
+        "shippedDate": {
+            "type": "date"
+        },
+        "estimatedDeliveryDate": {
+            "type": "date"
+        },
+        "shippingCost": {
+            "type": "decimal"
+        },
+        "store": {
+            "type": "relation",
+            "relation": "manyToOne",
+            "target": "api::store.store"
+        },
+        "trackingLink": {
+            "type": "string"
+        },
+        "buyer": {
+            "type": "relation",
+            "relation": "manyToOne",
+            "target": "plugin::users-permissions.user"
+        },
+        "fulfilled_by": {
+            "type": "relation",
+            "relation": "manyToOne",
+            "target": "plugin::users-permissions.user"
+        }
+    }
+}

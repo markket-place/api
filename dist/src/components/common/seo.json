@@ -1,0 +1,41 @@
+{
+    "collectionName": "components_common_seos",
+    "info": {
+        "displayName": "SEO",
+        "icon": "restaurant",
+        "description": ""
+    },
+    "options": {},
+    "attributes": {
+        "metaTitle": {
+            "type": "string"
+        },
+        "metaDescription": {
+            "type": "string"
+        },
+        "metaKeywords": {
+            "type": "string"
+        },
+        "socialImage": {
+            "type": "media",
+            "multiple": false,
+            "required": false,
+            "allowedTypes": [
+                "images"
+            ]
+        },
+        "metaUrl": {
+            "type": "string"
+        },
+        "metaDate": {
+            "type": "datetime"
+        },
+        "metaAuthor": {
+            "type": "string"
+        },
+        "excludeFromSearch": {
+            "type": "boolean",
+            "default": false
+        }
+    }
+}

@@ -1,0 +1,1 @@
+import{a9 as n,aZ as r,j as u,a_ as i,a$ as c}from"./strapi-CQtkofxY.js";const m=({children:a})=>{const t=n("PrivateRoute",s=>s.token),{pathname:e,search:o}=r();return t!==null?a:u.jsx(i,{to:{pathname:"/auth/login",search:c(e,o)||void 0}})};export{m as P};
