@@ -142,6 +142,10 @@
     "is_sold_out": {
       "type": "boolean",
       "default": false
+    },
+    "ui_options": {
+      "type": "json",
+      "default": {}
     }
   }
 }

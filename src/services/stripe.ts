@@ -4,7 +4,7 @@ import type { Stripe as StripeClient } from 'stripe';
 // Stripe configuration
 const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY;
 const STRIPE_SECRET_TEST_KEY = process.env.STRIPE_SECRET_TEST_KEY;
-export const STRIPE_API_VERSION = '2026-06-24.dahlia';
+export const STRIPE_API_VERSION = '2026-08-26.dahlia';
 
 const instances = {
   stripe: null,
