@@ -5,8 +5,9 @@
 - [ ] api: review role names
 - [ ] api: prodigy webhooks
 - [ ] api: prodigy create order via API
+- [ ] api: pirateship: ops: xls export for pirateship
 - [ ] AI: open router decides which action is needed { key: action, } for api to proceed
-- [ ] tienda: changing slug affects links and emails, what do? (warn? backfill? redirect)
+- [ ] tienda: changing slug affects links and emails, (schema old_slugs)
 - [ ] tienda: api: send posthog events to track milestone (users, content posted)
 - [ ] tienda: read openSEO data
 - [ ] api: stripe, restrict redirect domains
@@ -25,19 +26,25 @@
 - [ ] api: extension design
 - [ ] cli: npm tools for astro
 - [ ] api: order.order_id for additional charges
-
-## 2026
-
 - [ ] api: review schema for product, event reviews
 - [ ] api: save review in /receipt
 - [ ] api: display approved reviews in products
 - [ ] api: tienda approve reviews
-- [ ] api: shipping presets (stamps, USPS 1, USPS 2, etc)
 - [ ] api: calculate shipping differently per preset
 - [ ] api: main shipping presets -> store. -> product. -> price.
-- [ ] api: email notification differs by shipping option
 - [ ] api: generate a label, link, returns json, image or pdf
+
+## 2026
+
+### v0.15.1
+
+- [ ] api: email notification differs by shipping option
 - [ ] bug: investigate lily's order had no address
+- [ ] api: shipping presets (stamps, USPS 1, USPS 2, etc)
+
+### v0.15.0
+
+- [x] api: product.ui_options { [string]: string|number }
 
 ### v0.14.0
 
