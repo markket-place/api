@@ -36,11 +36,15 @@
 
 ## 2026
 
-### v0.15.1
+### v0.15.2
 
 - [ ] api: email notification differs by shipping option
 - [ ] bug: investigate lily's order had no address
 - [ ] api: shipping presets (stamps, USPS 1, USPS 2, etc)
+
+### v0.15.1
+
+- [x] using latest yarn
 
 ### v0.15.0
 
