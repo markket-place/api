@@ -1,7 +1,7 @@
 {
   "name": "markket-api",
   "private": true,
-  "version": "0.15.1",
+  "version": "0.15.2",
   "description": "markkët.api:strapi:postgres",
   "scripts": {
     "dev": "yarn strapi develop",
