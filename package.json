@@ -1,14 +1,14 @@
 {
   "name": "markket-api",
   "private": true,
-  "version": "0.15.0",
+  "version": "0.15.1",
   "description": "markkët.api:strapi:postgres",
   "scripts": {
     "dev": "yarn strapi develop",
     "develop": "strapi develop",
     "start": "strapi start",
     "build:plugin": "echo 'skipping plugin npm run build --prefix src/plugins/markketplace'",
-    "build": "yarn run build:plugin && yarn strapi build",
+    "build": " yarn strapi build",
     "deploy": "yarn strapi deploy",
     "validate:schemas": "node scripts/validate-schemas.js",
     "api:docs": "node scripts/api-docs.js",
@@ -46,7 +46,6 @@
   },
   "resolutions": {
     "@rushstack/node-core-library/ajv": "8.18.0",
-    "**/@rushstack/node-core-library/ajv": "8.18.0",
     "sirv": "3.0.2",
     "@lezer/common": "1.5.0",
     "@lezer/highlight": "1.2.1"
@@ -62,7 +61,7 @@
     "npm": ">=11.0.0"
   },
   "license": "SEE LICENSE IN LICENSE",
-  "packageManager": "yarn@1.22.22",
+  "packageManager": "yarn@4.19.0",
   "devDependencies": {
     "turbo": "^2.9.6",
     "typescript": "^7.0.2"
